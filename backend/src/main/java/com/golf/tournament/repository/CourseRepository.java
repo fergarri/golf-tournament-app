@@ -23,6 +23,9 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     Optional<Course> findByNombreIgnoreCase(String nombre);
 
+    @Query("SELECT c FROM Course c WHERE c.hcpSheetUrl IS NOT NULL AND c.hcpSheetUrl <> ''")
+    List<Course> findWithHcpSheetUrl();
+
     @Query("SELECT new com.golf.tournament.dto.course.CourseCatalogDTO(c.id, c.nombre) " +
            "FROM Course c ORDER BY LOWER(c.nombre)")
     List<CourseCatalogDTO> findCatalog();

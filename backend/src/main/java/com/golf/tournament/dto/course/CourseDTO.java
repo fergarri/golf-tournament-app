@@ -22,6 +22,7 @@ public class CourseDTO {
     private Integer cantidadHoyos;
     private BigDecimal courseRating;
     private Integer slopeRating;
+    private String hcpSheetUrl;
     private List<CourseTeeDTO> tees;
     private List<HoleDTO> holes;
 }

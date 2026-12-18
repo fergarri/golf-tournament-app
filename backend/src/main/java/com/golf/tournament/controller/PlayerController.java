@@ -4,6 +4,7 @@ import com.golf.tournament.dto.player.BulkUpdateResponse;
 import com.golf.tournament.dto.player.CreatePlayerRequest;
 import com.golf.tournament.dto.player.PlayerDTO;
 import com.golf.tournament.exception.BadRequestException;
+import com.golf.tournament.service.HcpSheetUpdateService;
 import com.golf.tournament.service.PlayerService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import java.util.List;
 public class PlayerController {
 
     private final PlayerService playerService;
+    private final HcpSheetUpdateService hcpSheetUpdateService;
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('TOTAL', 'GAMES')")
@@ -83,5 +85,11 @@ public class PlayerController {
         
         BulkUpdateResponse response = playerService.bulkUpdatePlayers(file);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/bulk-update/from-sheet")
+    @PreAuthorize("hasAnyAuthority('TOTAL', 'GAMES')")
+    public ResponseEntity<BulkUpdateResponse> bulkUpdateFromClubSheet() {
+        return ResponseEntity.ok(hcpSheetUpdateService.updateFromCurrentClub());
     }
 }

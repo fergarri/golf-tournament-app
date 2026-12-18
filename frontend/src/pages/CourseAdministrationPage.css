@@ -17,6 +17,39 @@
   margin: 0 0 0.85rem;
 }
 
+.course-admin-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.course-admin-section-header h2 {
+  margin: 0;
+}
+
+.course-admin-section-header .holes-section-actions {
+  margin: 0;
+}
+
+.course-config-label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.4rem;
+}
+
+.course-config-label-row label {
+  margin: 0;
+}
+
+.course-admin-section .form-group input:disabled {
+  background: #f8fafc;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
 .holes-section-actions {
   display: flex;
   flex-wrap: wrap;

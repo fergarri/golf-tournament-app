@@ -4,6 +4,7 @@ import com.golf.tournament.dto.course.CourseCatalogDTO;
 import com.golf.tournament.dto.course.CourseDTO;
 import com.golf.tournament.dto.course.CourseTeeDTO;
 import com.golf.tournament.dto.course.CreateCourseRequest;
+import com.golf.tournament.dto.course.UpdateHcpSheetUrlRequest;
 import com.golf.tournament.dto.course.HoleDTO;
 import com.golf.tournament.dto.course.ImportHandicapConversionResponse;
 import com.golf.tournament.dto.course.ImportNineHoleRatingsResponse;
@@ -71,6 +72,14 @@ public class CourseController {
             @PathVariable Long id,
             @Valid @RequestBody CreateCourseRequest request) {
         return ResponseEntity.ok(courseService.updateCourse(id, request));
+    }
+
+    @PatchMapping("/{id}/hcp-sheet-url")
+    @PreAuthorize("hasAnyAuthority('TOTAL', 'GAMES')")
+    public ResponseEntity<CourseDTO> updateHcpSheetUrl(
+            @PathVariable Long id,
+            @RequestBody UpdateHcpSheetUrlRequest request) {
+        return ResponseEntity.ok(courseService.updateHcpSheetUrl(id, request));
     }
 
     @DeleteMapping("/{id}")

@@ -77,6 +77,10 @@ const CourseAdministrationPage = () => {
   const [confirmingMissing, setConfirmingMissing] = useState(false);
   const [showHolesModal, setShowHolesModal] = useState(false);
   const [showTeesModal, setShowTeesModal] = useState(false);
+  const [configEditing, setConfigEditing] = useState(false);
+  const [hcpSheetUrlDraft, setHcpSheetUrlDraft] = useState('');
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [hcpSheetHelpVisible, setHcpSheetHelpVisible] = useState(false);
 
   // Import de Calificación 9 Hoyos (Reporte de Tarjeta AAG): matching automático por Salida,
   // sin paso de selección de tees.
@@ -86,6 +90,32 @@ const CourseAdministrationPage = () => {
   const [nineHoleResults, setNineHoleResults] = useState<ImportNineHoleRatingsTeeResult[] | null>(null);
   const [nineHoleError, setNineHoleError] = useState('');
   const [nineHoleDragging, setNineHoleDragging] = useState(false);
+
+  useEffect(() => {
+    if (!configEditing) {
+      setHcpSheetUrlDraft(course?.hcpSheetUrl ?? '');
+    }
+  }, [course?.hcpSheetUrl, configEditing]);
+
+  const handleCancelConfig = () => {
+    setHcpSheetUrlDraft(course?.hcpSheetUrl ?? '');
+    setConfigEditing(false);
+  };
+
+  const handleSaveConfig = async () => {
+    if (!course) return;
+    try {
+      setSavingConfig(true);
+      setError('');
+      const saved = await courseService.updateHcpSheetUrl(course.id, hcpSheetUrlDraft.trim() || null);
+      setCourse((current) => (current ? { ...current, hcpSheetUrl: saved.hcpSheetUrl ?? null } : current));
+      setConfigEditing(false);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Error guardando la configuración');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
 
   const activeTees = useMemo(
     () => (course?.tees || [])
@@ -360,6 +390,86 @@ const CourseAdministrationPage = () => {
             <span>Slope Rating</span>
             <strong>{course.slopeRating ?? '—'}</strong>
           </div>
+        </div>
+      </section>
+
+      <section className="course-admin-section">
+        <div className="course-admin-section-header">
+          <h2>Configuración</h2>
+          <div className="holes-section-actions">
+            {configEditing ? (
+              <>
+                <Button variant="outline" size="sm" onClick={handleCancelConfig} disabled={savingConfig}>
+                  Cancelar
+                </Button>
+                <Button size="sm" onClick={handleSaveConfig} disabled={savingConfig}>
+                  {savingConfig ? 'Guardando...' : 'Guardar'}
+                </Button>
+              </>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => setConfigEditing(true)}>
+                Editar
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="form-group">
+          <div className="course-config-label-row">
+            <label htmlFor="hcpSheetUrl">Link planilla de HCP pública</label>
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                aria-label="Información de la actualización automática"
+                onMouseEnter={() => setHcpSheetHelpVisible(true)}
+                onMouseLeave={() => setHcpSheetHelpVisible(false)}
+                style={{
+                  background: '#3498db',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '22px',
+                  height: '22px',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'default',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                ?
+              </button>
+              {hcpSheetHelpVisible && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: '130%',
+                    left: 0,
+                    background: '#2c3e50',
+                    color: '#fff',
+                    borderRadius: '6px',
+                    padding: '0.6rem 0.8rem',
+                    fontSize: '0.8rem',
+                    lineHeight: '1.4',
+                    width: '280px',
+                    zIndex: 100,
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+                  }}
+                >
+                  La ejecución de actualización automática se realiza los días jueves 09:00 AM de cada semana.
+                </div>
+              )}
+            </div>
+          </div>
+          <input
+            id="hcpSheetUrl"
+            type="url"
+            value={hcpSheetUrlDraft}
+            onChange={(e) => setHcpSheetUrlDraft(e.target.value)}
+            disabled={!configEditing || savingConfig}
+            placeholder="https://docs.google.com/spreadsheets/d/..."
+          />
         </div>
       </section>
 

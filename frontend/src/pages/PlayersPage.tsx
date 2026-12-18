@@ -9,7 +9,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
-import { Users, Plus, Upload, Search, CheckCircle2, Loader2, X, Printer } from 'lucide-react';
+import { Users, Plus, Upload, Search, CheckCircle2, Loader2, X, Printer, ChevronDown } from 'lucide-react';
 import PrintClubScorecardsModal from '../components/PrintClubScorecardsModal';
 import '../components/Form.css';
 
@@ -35,6 +35,9 @@ const PlayersPage = () => {
     fechaNacimiento: '', sexo: 'M', handicapIndex: 0, telefono: '', clubOrigen: '', hcpActivo: true,
   });
   const [showBulkUpdateModal, setShowBulkUpdateModal] = useState(false);
+  const [updateMenuOpen, setUpdateMenuOpen] = useState(false);
+  const [sheetError, setSheetError] = useState('');
+  const updateMenuRef = useRef<HTMLDivElement>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -44,6 +47,17 @@ const PlayersPage = () => {
   const [clubFilter, setClubFilter] = useState<'mine' | 'all'>(hasOwnClub ? 'mine' : 'all');
 
   useEffect(() => { loadPlayers(); }, []);
+
+  useEffect(() => {
+    if (!updateMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (updateMenuRef.current && !updateMenuRef.current.contains(event.target as Node)) {
+        setUpdateMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [updateMenuOpen]);
 
   const loadPlayers = async () => {
     try {
@@ -152,6 +166,26 @@ const PlayersPage = () => {
     }
   };
 
+  const handleAutomaticUpdate = async () => {
+    setUpdateMenuOpen(false);
+    if (!user?.courseId) {
+      setSheetError('Debe ingresar con un usuario con club asignado');
+      return;
+    }
+    try {
+      setIsProcessing(true);
+      setError('');
+      const result = await playerService.bulkUpdateFromSheet();
+      setBulkUpdateResult(result);
+      setShowBulkUpdateModal(true);
+      loadPlayers();
+    } catch (err: any) {
+      setSheetError(err.response?.data?.message || 'Error al intentar procesar la planilla publica');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const handleCloseBulkModal = () => {
     setShowBulkUpdateModal(false);
     setSelectedFile(null);
@@ -229,10 +263,39 @@ const PlayersPage = () => {
             <Printer className="h-4 w-4" />
             Imprimir Tarjetas
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setShowBulkUpdateModal(true)}>
-            <Upload className="h-4 w-4" />
-            Actualizar
-          </Button>
+          <div className="relative" ref={updateMenuRef}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setUpdateMenuOpen((open) => !open)}
+              disabled={isProcessing}
+            >
+              <Upload className="h-4 w-4" />
+              {isProcessing ? 'Actualizando...' : 'Actualizar'}
+              <ChevronDown className="h-4 w-4" />
+            </Button>
+            {updateMenuOpen && (
+              <div className="absolute right-0 z-20 mt-1 min-w-[160px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                <button
+                  type="button"
+                  className="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  onClick={() => {
+                    setUpdateMenuOpen(false);
+                    setShowBulkUpdateModal(true);
+                  }}
+                >
+                  Manual
+                </button>
+                <button
+                  type="button"
+                  className="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  onClick={handleAutomaticUpdate}
+                >
+                  Automática
+                </button>
+              </div>
+            )}
+          </div>
           <Button size="sm" onClick={handleCreate}>
             <Plus className="h-4 w-4" />
             Crear Jugador
@@ -397,6 +460,15 @@ const PlayersPage = () => {
           </div>
         </form>
       </Modal>
+
+      <Modal
+        isOpen={!!sheetError}
+        onClose={() => setSheetError('')}
+        title="Actualizar Jugadores"
+        message={sheetError}
+        type="error"
+        confirmText="Cerrar"
+      />
 
       {/* Modal actualización masiva */}
       <Modal

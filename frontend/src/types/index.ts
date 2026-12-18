@@ -121,6 +121,7 @@ export interface Course {
   cantidadHoyos: number;
   courseRating?: number;
   slopeRating?: number;
+  hcpSheetUrl?: string | null;
   tees: CourseTee[];
   holes: Hole[];
 }

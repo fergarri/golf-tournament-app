@@ -47,4 +47,9 @@ export const playerService = {
     });
     return response.data;
   },
+
+  bulkUpdateFromSheet: async (): Promise<BulkUpdateResult> => {
+    const response = await api.post<BulkUpdateResult>('/players/bulk-update/from-sheet');
+    return response.data;
+  },
 };

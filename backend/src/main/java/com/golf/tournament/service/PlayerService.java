@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -189,6 +191,16 @@ public class PlayerService {
 
     @Transactional
     public BulkUpdateResponse bulkUpdatePlayers(MultipartFile file) {
+        try {
+            return bulkUpdatePlayers(file.getInputStream());
+        } catch (IOException e) {
+            log.error("Error reading Excel file: {}", e.getMessage());
+            throw new BadRequestException("Error procesando archivo Excel: " + e.getMessage());
+        }
+    }
+
+    @Transactional
+    public BulkUpdateResponse bulkUpdatePlayers(InputStream inputStream) {
         BulkUpdateResponse response = BulkUpdateResponse.builder()
                 .actualizados(0)
                 .creados(0)
@@ -202,7 +214,7 @@ public class PlayerService {
         List<BulkUpdateAltaItem> altas = new ArrayList<>();
         List<BulkUpdateHandicapChangeItem> cambiosHandicapIndex = new ArrayList<>();
 
-        try (Workbook workbook = new XSSFWorkbook(file.getInputStream())) {
+        try (Workbook workbook = new XSSFWorkbook(inputStream)) {
             Sheet sheet = workbook.getSheetAt(0);
             
             // Obtener los índices de las columnas desde la primera fila (headers)

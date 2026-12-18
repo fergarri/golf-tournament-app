@@ -39,6 +39,11 @@ export const courseService = {
     return response.data;
   },
 
+  updateHcpSheetUrl: async (id: number, hcpSheetUrl: string | null): Promise<Course> => {
+    const response = await api.patch<Course>(`/courses/${id}/hcp-sheet-url`, { hcpSheetUrl });
+    return response.data;
+  },
+
   delete: async (id: number): Promise<void> => {
     await api.delete(`/courses/${id}`);
   },
