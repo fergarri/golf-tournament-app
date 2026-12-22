@@ -5,6 +5,7 @@ import com.golf.tournament.dto.course.CourseDTO;
 import com.golf.tournament.dto.course.CourseTeeDTO;
 import com.golf.tournament.dto.course.CreateCourseRequest;
 import com.golf.tournament.dto.course.HoleDTO;
+import com.golf.tournament.dto.course.UpdateAccountSheetUrlRequest;
 import com.golf.tournament.dto.course.UpdateHcpSheetUrlRequest;
 import com.golf.tournament.exception.BadRequestException;
 import com.golf.tournament.exception.ResourceNotFoundException;
@@ -115,19 +116,38 @@ public class CourseService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course", "id", id));
         currentUserProvider.assertClubAccess(course.getId());
+        currentUserProvider.assertCanManageAccounts();
 
-        String url = request.getHcpSheetUrl() == null ? null : request.getHcpSheetUrl().trim();
+        String url = normalizeSheetUrl(request.getHcpSheetUrl());
+        course.setHcpSheetUrl(url);
+        course = courseRepository.save(course);
+        log.info("HCP sheet URL updated for course {}", course.getId());
+        return convertToDTO(course);
+    }
+
+    @Transactional
+    public CourseDTO updateAccountSheetUrl(Long id, UpdateAccountSheetUrlRequest request) {
+        Course course = courseRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Course", "id", id));
+        currentUserProvider.assertClubAccess(course.getId());
+        currentUserProvider.assertCanManageAccounts();
+
+        String url = normalizeSheetUrl(request.getAccountsSheetUrl());
+        course.setAccountsSheetUrl(url);
+        course = courseRepository.save(course);
+        log.info("Accounts sheet URL updated for course {}", course.getId());
+        return convertToDTO(course);
+    }
+
+    private String normalizeSheetUrl(String rawUrl) {
+        String url = rawUrl == null ? null : rawUrl.trim();
         if (url != null && url.isEmpty()) {
             url = null;
         }
         if (url != null && !url.matches("https?://docs\\.google\\.com/spreadsheets/\\S+")) {
             throw new BadRequestException("El link tiene que ser una planilla pública de Google Sheets.");
         }
-
-        course.setHcpSheetUrl(url);
-        course = courseRepository.save(course);
-        log.info("HCP sheet URL updated for course {}", course.getId());
-        return convertToDTO(course);
+        return url;
     }
 
     @Transactional
@@ -271,6 +291,7 @@ public class CourseService {
                 .courseRating(course.getCourseRating())
                 .slopeRating(course.getSlopeRating())
                 .hcpSheetUrl(course.getHcpSheetUrl())
+                .accountsSheetUrl(course.getAccountsSheetUrl())
                 .tees(tees)
                 .holes(holes)
                 .build();

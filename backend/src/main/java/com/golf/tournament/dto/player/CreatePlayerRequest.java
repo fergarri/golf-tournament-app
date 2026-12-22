@@ -27,6 +27,9 @@ public class CreatePlayerRequest {
     
     @NotBlank(message = "Registration number is required")
     private String matricula;
+
+    private String dni;
+    private String cuit;
     
     private LocalDate fechaNacimiento;
 

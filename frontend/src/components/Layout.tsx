@@ -2,23 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services/authService';
-import { Trophy, Users, Map, LayoutDashboard, Settings, LogOut, Menu, X, Shield, ChevronDown } from 'lucide-react';
+import { Trophy, Users, Map, LayoutDashboard, Settings, LogOut, Menu, X, Shield, ChevronDown, Wallet } from 'lucide-react';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 import ChangePasswordModal from './ChangePasswordModal';
 import Modal from './Modal';
 
 const navItems = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: null },
-  { to: '/tournaments', label: 'Torneos', icon: Trophy, permission: 'GAMES' },
-  { to: '/players', label: 'Jugadores', icon: Users, permission: 'GAMES' },
-  { to: '/courses', label: 'Campos', icon: Map, permission: 'GAMES' },
-  { to: '/users', label: 'Usuarios', icon: Shield, permission: 'CLUB_USERS' },
-  { to: '/administration', label: 'Administración', icon: Settings, permission: 'ADMINISTRATION' },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: null, accountsOnly: false },
+  { to: '/tournaments', label: 'Torneos', icon: Trophy, permission: 'GAMES', accountsOnly: false },
+  { to: '/players', label: 'Jugadores', icon: Users, permission: 'GAMES', accountsOnly: false },
+  { to: '/courses', label: 'Campos', icon: Map, permission: 'GAMES', accountsOnly: false },
+  { to: '/users', label: 'Usuarios', icon: Shield, permission: 'CLUB_USERS', accountsOnly: false },
+  { to: '/administration', label: 'Administración', icon: Settings, permission: 'ADMINISTRATION', accountsOnly: false },
+  { to: '/accounts', label: 'Cuentas', icon: Wallet, permission: null, accountsOnly: true },
 ];
 
 const Layout = () => {
-  const { user, logout, hasPermission } = useAuth();
+  const { user, logout, hasPermission, canManageAccounts } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -47,9 +48,10 @@ const Layout = () => {
     };
   }, [userMenuOpen]);
 
-  const visibleItems = navItems.filter(
-    (item) => item.permission === null || hasPermission(item.permission)
-  );
+  const visibleItems = navItems.filter((item) => {
+    if (item.accountsOnly) return canManageAccounts;
+    return item.permission === null || hasPermission(item.permission);
+  });
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">

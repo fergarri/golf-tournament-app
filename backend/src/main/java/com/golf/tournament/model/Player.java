@@ -35,6 +35,12 @@ public class Player {
     @Column(nullable = false, unique = true, length = 50)
     private String matricula;
 
+    @Column(length = 20)
+    private String dni;
+
+    @Column(length = 20)
+    private String cuit;
+
     @Column(name = "fecha_nacimiento")
     private LocalDate fechaNacimiento;
 

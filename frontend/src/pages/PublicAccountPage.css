@@ -1,0 +1,260 @@
+.public-account-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at top, rgba(16, 185, 129, 0.18), transparent 42%),
+    linear-gradient(180deg, #0f2419 0%, #163326 38%, #eef4ef 38%);
+  padding: 0.85rem 0.75rem 1.25rem;
+}
+
+.public-account-shell {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+}
+
+.public-account-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #ecfdf5;
+  margin-bottom: 0.85rem;
+}
+
+.public-account-brand-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(167, 243, 208, 0.35);
+}
+
+.public-account-brand h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.public-account-brand p {
+  margin: 0.1rem 0 0;
+  font-size: 0.75rem;
+  color: #a7f3d0;
+}
+
+.public-account-card {
+  background: #fff;
+  border-radius: 1.1rem;
+  box-shadow: 0 12px 30px rgba(15, 36, 25, 0.16);
+  padding: 1rem 0.9rem 1.05rem;
+}
+
+.public-account-login h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+
+.public-account-login p {
+  margin: 0 0 0.9rem;
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+.public-account-login label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 0.35rem;
+}
+
+.public-account-login input {
+  width: 100%;
+  height: 2.75rem;
+  border: 1px solid #dbe3ea;
+  border-radius: 0.7rem;
+  padding: 0 0.85rem;
+  font-size: 1rem;
+}
+
+.public-account-login button[type='submit'] {
+  width: 100%;
+  margin-top: 0.85rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: #166534;
+  color: #fff;
+  font-weight: 700;
+}
+
+.public-account-login button[type='submit']:disabled {
+  opacity: 0.7;
+}
+
+.public-account-error {
+  margin-top: 0.7rem;
+  background: #fef2f2;
+  color: #b91c1c;
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.public-account-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin-bottom: 0.7rem;
+}
+
+.public-account-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.public-account-meta {
+  margin: 0.2rem 0 0;
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.public-account-logout {
+  border: 1px solid #dbe3ea;
+  background: #fff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.public-account-year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+
+.public-account-year button {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #dbe3ea;
+  background: #f8fafc;
+  border-radius: 0.55rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.public-account-year input {
+  width: 4.4rem;
+  height: 2rem;
+  text-align: center;
+  border: 1px solid #dbe3ea;
+  border-radius: 0.55rem;
+  font-weight: 700;
+}
+
+.public-account-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin-bottom: 0.7rem;
+}
+
+.public-account-summary div {
+  border-radius: 0.7rem;
+  padding: 0.45rem 0.55rem;
+  text-align: center;
+}
+
+.public-account-summary .paid {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.public-account-summary .debt {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.public-account-summary strong {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.1;
+}
+
+.public-account-summary span {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.public-account-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.public-account-month {
+  border-radius: 0.7rem;
+  min-height: 4.35rem;
+  padding: 0.35rem 0.25rem 0.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  border: 1px solid transparent;
+}
+
+.public-account-month.paid {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.public-account-month.debt {
+  background: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.public-account-month .month-name {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.public-account-month .month-amount {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #047857;
+  line-height: 1;
+}
+
+.public-account-month .month-status {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #be123c;
+}
+
+.public-account-loading {
+  text-align: center;
+  color: #64748b;
+  font-size: 0.85rem;
+  padding: 1.4rem 0;
+}
+
+@media (min-width: 420px) {
+  .public-account-page {
+    padding-top: 1.2rem;
+  }
+}

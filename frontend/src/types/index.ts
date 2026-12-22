@@ -74,6 +74,8 @@ export interface Player {
   apellido: string;
   email?: string;
   matricula: string;
+  dni?: string;
+  cuit?: string;
   fechaNacimiento?: string;
   sexo: 'M' | 'F';
   handicapIndex: number;
@@ -96,6 +98,60 @@ export interface BulkUpdateHandicapChangeItem {
   apellido: string;
   handicapAnterior: number;
   handicapNuevo: number;
+}
+
+export interface AccountPlayer {
+  id: number;
+  matricula: string;
+  nombre: string;
+  apellido: string;
+}
+
+export interface MembershipPayment {
+  id: number;
+  playerId: number;
+  year: number;
+  month: number;
+  amount: number;
+  paymentDate: string;
+  detail?: string | null;
+}
+
+export interface AccountStatement {
+  year: number;
+  courseId: number;
+  players: AccountPlayer[];
+  payments: MembershipPayment[];
+}
+
+export interface PublicAccountPayment {
+  month: number;
+  amount: number;
+}
+
+export interface PublicAccountStatement {
+  year: number;
+  matricula: string;
+  nombre: string;
+  apellido: string;
+  courseId: number;
+  courseName: string;
+  payments: PublicAccountPayment[];
+}
+
+export interface AccountImportItem {
+  matricula: string;
+  nombre: string;
+  apellido: string;
+  month: number;
+  year: number;
+  amount: number;
+  paymentDate: string;
+  matchType?: 'CUIT' | 'NOMBRE' | string;
+}
+
+export interface AccountImportResult {
+  pagosMarcados: AccountImportItem[];
 }
 
 export interface BulkUpdateResult {
@@ -122,6 +178,7 @@ export interface Course {
   courseRating?: number;
   slopeRating?: number;
   hcpSheetUrl?: string | null;
+  accountsSheetUrl?: string | null;
   tees: CourseTee[];
   holes: Hole[];
 }

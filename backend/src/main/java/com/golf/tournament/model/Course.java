@@ -51,6 +51,10 @@ public class Course {
     @Column(name = "hcp_sheet_url", length = 1000)
     private String hcpSheetUrl;
 
+    /** Enlace público de la planilla de Google Sheets con los pagos de cuotas del club. */
+    @Column(name = "accounts_sheet_url", length = 1000)
+    private String accountsSheetUrl;
+
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<CourseTee> tees = new ArrayList<>();

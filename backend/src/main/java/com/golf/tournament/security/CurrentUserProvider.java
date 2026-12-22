@@ -1,6 +1,7 @@
 package com.golf.tournament.security;
 
 import com.golf.tournament.config.CustomUserDetails;
+import com.golf.tournament.exception.BadRequestException;
 import com.golf.tournament.exception.UnauthorizedException;
 import com.golf.tournament.model.Role;
 import org.springframework.security.access.AccessDeniedException;
@@ -71,5 +72,32 @@ public class CurrentUserProvider {
         if (getCurrentRole() == Role.USER) {
             throw new AccessDeniedException("Su rol no tiene permisos para eliminar este recurso");
         }
+    }
+
+    /** Cuentas y links de planillas: solo superadmin y ADMIN_CLUB. */
+    public void assertCanManageAccounts() {
+        Role role = getCurrentRole();
+        if (role != Role.ADMIN && role != Role.ADMIN_CLUB) {
+            throw new AccessDeniedException("Su rol no tiene permisos para gestionar cuentas");
+        }
+    }
+
+    /**
+     * Club sobre el que se opera en Cuentas. El superadmin debe indicar el club;
+     * ADMIN_CLUB queda acotado al suyo.
+     */
+    public Long resolveAccountsCourseId(Long requestedCourseId) {
+        assertCanManageAccounts();
+        if (isSuperAdmin()) {
+            if (requestedCourseId == null) {
+                throw new BadRequestException("Debe seleccionar un club");
+            }
+            return requestedCourseId;
+        }
+        Long currentCourseId = getCurrentCourseId();
+        if (currentCourseId == null) {
+            throw new BadRequestException("Debe ingresar con un usuario con club asignado");
+        }
+        return currentCourseId;
     }
 }

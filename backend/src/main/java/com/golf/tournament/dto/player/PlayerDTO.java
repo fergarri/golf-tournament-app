@@ -19,6 +19,8 @@ public class PlayerDTO {
     private String apellido;
     private String email;
     private String matricula;
+    private String dni;
+    private String cuit;
     private LocalDate fechaNacimiento;
     private String sexo;
     private BigDecimal handicapIndex;

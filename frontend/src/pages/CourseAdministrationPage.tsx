@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { courseService } from '../services/courseService';
+import { useAuth } from '../hooks/useAuth';
 import {
   CourseTee,
   Hole,
@@ -58,6 +59,7 @@ const importCopy: Record<ImportKind, { title: string; error: string; readError: 
 const CourseAdministrationPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { canManageAccounts } = useAuth();
   const [course, setCourse] = useState<Awaited<ReturnType<typeof courseService.getById>> | null>(null);
   const [holes, setHoles] = useState<Hole[]>([]);
   const [tables, setTables] = useState<TeeHandicapTable[]>([]);
@@ -79,6 +81,7 @@ const CourseAdministrationPage = () => {
   const [showTeesModal, setShowTeesModal] = useState(false);
   const [configEditing, setConfigEditing] = useState(false);
   const [hcpSheetUrlDraft, setHcpSheetUrlDraft] = useState('');
+  const [accountsSheetUrlDraft, setAccountsSheetUrlDraft] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
   const [hcpSheetHelpVisible, setHcpSheetHelpVisible] = useState(false);
 
@@ -94,11 +97,13 @@ const CourseAdministrationPage = () => {
   useEffect(() => {
     if (!configEditing) {
       setHcpSheetUrlDraft(course?.hcpSheetUrl ?? '');
+      setAccountsSheetUrlDraft(course?.accountsSheetUrl ?? '');
     }
-  }, [course?.hcpSheetUrl, configEditing]);
+  }, [course?.hcpSheetUrl, course?.accountsSheetUrl, configEditing]);
 
   const handleCancelConfig = () => {
     setHcpSheetUrlDraft(course?.hcpSheetUrl ?? '');
+    setAccountsSheetUrlDraft(course?.accountsSheetUrl ?? '');
     setConfigEditing(false);
   };
 
@@ -107,8 +112,13 @@ const CourseAdministrationPage = () => {
     try {
       setSavingConfig(true);
       setError('');
-      const saved = await courseService.updateHcpSheetUrl(course.id, hcpSheetUrlDraft.trim() || null);
-      setCourse((current) => (current ? { ...current, hcpSheetUrl: saved.hcpSheetUrl ?? null } : current));
+      const savedHcp = await courseService.updateHcpSheetUrl(course.id, hcpSheetUrlDraft.trim() || null);
+      const savedAccounts = await courseService.updateAccountSheetUrl(course.id, accountsSheetUrlDraft.trim() || null);
+      setCourse((current) => (current ? {
+        ...current,
+        hcpSheetUrl: savedHcp.hcpSheetUrl ?? null,
+        accountsSheetUrl: savedAccounts.accountsSheetUrl ?? null,
+      } : current));
       setConfigEditing(false);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Error guardando la configuración');
@@ -397,7 +407,7 @@ const CourseAdministrationPage = () => {
         <div className="course-admin-section-header">
           <h2>Configuración</h2>
           <div className="holes-section-actions">
-            {configEditing ? (
+            {canManageAccounts && (configEditing ? (
               <>
                 <Button variant="outline" size="sm" onClick={handleCancelConfig} disabled={savingConfig}>
                   Cancelar
@@ -410,7 +420,7 @@ const CourseAdministrationPage = () => {
               <Button variant="outline" size="sm" onClick={() => setConfigEditing(true)}>
                 Editar
               </Button>
-            )}
+            ))}
           </div>
         </div>
         <div className="form-group">
@@ -467,6 +477,17 @@ const CourseAdministrationPage = () => {
             type="url"
             value={hcpSheetUrlDraft}
             onChange={(e) => setHcpSheetUrlDraft(e.target.value)}
+            disabled={!configEditing || savingConfig}
+            placeholder="https://docs.google.com/spreadsheets/d/..."
+          />
+        </div>
+        <div className="form-group">
+          <label htmlFor="accountsSheetUrl">Link planilla de Cuentas</label>
+          <input
+            id="accountsSheetUrl"
+            type="url"
+            value={accountsSheetUrlDraft}
+            onChange={(e) => setAccountsSheetUrlDraft(e.target.value)}
             disabled={!configEditing || savingConfig}
             placeholder="https://docs.google.com/spreadsheets/d/..."
           />

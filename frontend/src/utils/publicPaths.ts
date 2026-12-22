@@ -17,6 +17,7 @@ export const PUBLIC_PATHS = [
   /^\/playoff-match\//,
   /^\/salidas\//,
   /^\/tournaments\/[^/]+\/scorecard/,
+  /^\/estado-de-cuenta\/?$/,
 ];
 
 export const isPublicPage = (): boolean =>

@@ -44,6 +44,11 @@ export const courseService = {
     return response.data;
   },
 
+  updateAccountSheetUrl: async (id: number, accountsSheetUrl: string | null): Promise<Course> => {
+    const response = await api.patch<Course>(`/courses/${id}/account-sheet-url`, { accountsSheetUrl });
+    return response.data;
+  },
+
   delete: async (id: number): Promise<void> => {
     await api.delete(`/courses/${id}`);
   },

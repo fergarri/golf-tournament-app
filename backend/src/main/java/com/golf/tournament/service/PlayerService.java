@@ -75,12 +75,18 @@ public class PlayerService {
             throw new DuplicateResourceException("Player", "matricula", matricula);
         }
 
+        String dni = normalizeDni(request.getDni());
+        String cuit = normalizeCuit(request.getCuit());
+        assertUniqueIdentity(dni, cuit, null);
+
         String clubOrigen = trim(request.getClubOrigen());
         Player player = Player.builder()
                 .nombre(trim(request.getNombre()))
                 .apellido(trim(request.getApellido()))
                 .email(trim(request.getEmail()))
                 .matricula(matricula)
+                .dni(dni)
+                .cuit(cuit)
                 .fechaNacimiento(request.getFechaNacimiento())
                 .sexo(trim(request.getSexo()))
                 .handicapIndex(request.getHandicapIndex())
@@ -107,10 +113,16 @@ public class PlayerService {
             throw new DuplicateResourceException("Player", "matricula", matricula);
         }
 
+        String dni = normalizeDni(request.getDni());
+        String cuit = normalizeCuit(request.getCuit());
+        assertUniqueIdentity(dni, cuit, id);
+
         player.setNombre(trim(request.getNombre()));
         player.setApellido(trim(request.getApellido()));
         player.setEmail(trim(request.getEmail()));
         player.setMatricula(matricula);
+        player.setDni(dni);
+        player.setCuit(cuit);
         player.setFechaNacimiento(request.getFechaNacimiento());
         player.setSexo(trim(request.getSexo()));
         player.setHandicapIndex(request.getHandicapIndex());
@@ -127,6 +139,42 @@ public class PlayerService {
 
     private String trim(String value) {
         return value != null ? value.trim() : null;
+    }
+
+    private String normalizeDni(String value) {
+        String trimmed = trim(value);
+        if (trimmed == null || trimmed.isEmpty()) {
+            return null;
+        }
+        String digits = trimmed.replaceAll("[^0-9]", "");
+        return digits.isEmpty() ? null : digits;
+    }
+
+    static String normalizeCuit(String value) {
+        if (value == null) {
+            return null;
+        }
+        String digits = value.trim().replaceAll("[^0-9]", "");
+        return digits.isEmpty() ? null : digits;
+    }
+
+    private void assertUniqueIdentity(String dni, String cuit, Long currentId) {
+        if (dni != null) {
+            boolean exists = currentId == null
+                    ? playerRepository.existsByDni(dni)
+                    : playerRepository.existsByDniAndIdNot(dni, currentId);
+            if (exists) {
+                throw new DuplicateResourceException("Ya existe un jugador con ese DNI");
+            }
+        }
+        if (cuit != null) {
+            boolean exists = currentId == null
+                    ? playerRepository.existsByCuit(cuit)
+                    : playerRepository.existsByCuitAndIdNot(cuit, currentId);
+            if (exists) {
+                throw new DuplicateResourceException("Ya existe un jugador con ese CUIT");
+            }
+        }
     }
 
     /**
@@ -405,6 +453,8 @@ public class PlayerService {
                 .apellido(player.getApellido())
                 .email(player.getEmail())
                 .matricula(player.getMatricula())
+                .dni(player.getDni())
+                .cuit(player.getCuit())
                 .fechaNacimiento(player.getFechaNacimiento())
                 .sexo(player.getSexo())
                 .handicapIndex(player.getHandicapIndex())

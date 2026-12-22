@@ -31,7 +31,7 @@ const PlayersPage = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
   const [formData, setFormData] = useState<Partial<Player>>({
-    nombre: '', apellido: '', email: '', matricula: '',
+    nombre: '', apellido: '', email: '', matricula: '', dni: '', cuit: '',
     fechaNacimiento: '', sexo: 'M', handicapIndex: 0, telefono: '', clubOrigen: '', hcpActivo: true,
   });
   const [showBulkUpdateModal, setShowBulkUpdateModal] = useState(false);
@@ -98,7 +98,7 @@ const PlayersPage = () => {
 
   const handleCreate = () => {
     setEditingPlayer(null);
-    setFormData({ nombre: '', apellido: '', email: '', matricula: '', fechaNacimiento: '', sexo: 'M', handicapIndex: 0, telefono: '', clubOrigen: '', hcpActivo: true });
+    setFormData({ nombre: '', apellido: '', email: '', matricula: '', dni: '', cuit: '', fechaNacimiento: '', sexo: 'M', handicapIndex: 0, telefono: '', clubOrigen: '', hcpActivo: true });
     setShowModal(true);
     loadClubs();
   };
@@ -107,7 +107,8 @@ const PlayersPage = () => {
     setEditingPlayer(player);
     setFormData({
       nombre: player.nombre, apellido: player.apellido, email: player.email || '',
-      matricula: player.matricula, fechaNacimiento: player.fechaNacimiento || '',
+      matricula: player.matricula, dni: player.dni || '', cuit: player.cuit || '',
+      fechaNacimiento: player.fechaNacimiento || '',
       sexo: player.sexo, handicapIndex: player.handicapIndex,
       telefono: player.telefono || '', clubOrigen: player.clubOrigen || '',
       hcpActivo: player.hcpActivo !== false,
@@ -407,6 +408,21 @@ const PlayersPage = () => {
             <div className="form-group">
               <label>Handicap Index *</label>
               <input type="number" step="0.1" value={formData.handicapIndex} onChange={(e) => setFormData({ ...formData, handicapIndex: parseFloat(e.target.value) })} required />
+            </div>
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label>DNI</label>
+              <input type="text" value={formData.dni ?? ''} onChange={(e) => setFormData({ ...formData, dni: e.target.value })} />
+            </div>
+            <div className="form-group">
+              <label>CUIT</label>
+              <input
+                type="text"
+                value={formData.cuit ?? ''}
+                onChange={(e) => setFormData({ ...formData, cuit: e.target.value.replace(/-/g, '') })}
+                placeholder="Sin guiones"
+              />
             </div>
           </div>
           <div className="form-row">

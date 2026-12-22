@@ -1,5 +1,6 @@
-import { Routes, Route } from 'react-router-dom'
-import { AuthProvider } from './hooks/useAuth'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider, useAuth } from './hooks/useAuth'
+import { ReactNode } from 'react'
 import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
 import DashboardPage from './pages/DashboardPage'
@@ -18,6 +19,8 @@ import PublicFrutalesLeaderboardPage from './pages/PublicFrutalesLeaderboardPage
 import ScorecardPage from './pages/ScorecardPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import AdministrationPage from './pages/AdministrationPage'
+import AccountsPage from './pages/AccountsPage'
+import PublicAccountPage from './pages/PublicAccountPage'
 import TournamentAdminDetailPage from './pages/TournamentAdminDetailPage'
 import TournamentAdminStagesPage from './pages/TournamentAdminStagesPage'
 import TournamentAdminStageBoardPage from './pages/TournamentAdminStageBoardPage'
@@ -34,6 +37,14 @@ import ProtectedRoute from './components/ProtectedRoute'
 import PermissionRoute from './components/PermissionRoute'
 import Layout from './components/Layout'
 import ProfilePage from './pages/ProfilePage'
+
+const AccountsRoute = ({ children }: { children: ReactNode }) => {
+  const { canManageAccounts } = useAuth();
+  if (!canManageAccounts) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return <>{children}</>;
+};
 
 function App() {
   return (
@@ -55,6 +66,7 @@ function App() {
           <Route path="/courses/:id" element={<PermissionRoute permission="GAMES"><CourseAdministrationPage /></PermissionRoute>} />
           <Route path="/users" element={<PermissionRoute permission="CLUB_USERS"><UsersPage /></PermissionRoute>} />
           <Route path="/administration" element={<PermissionRoute permission="ADMINISTRATION"><AdministrationPage /></PermissionRoute>} />
+          <Route path="/accounts" element={<AccountsRoute><AccountsPage /></AccountsRoute>} />
           <Route path="/administration/:id" element={<PermissionRoute permission="ADMINISTRATION"><TournamentAdminDetailPage /></PermissionRoute>} />
           <Route path="/administration/:id/stages" element={<PermissionRoute permission="ADMINISTRATION"><TournamentAdminStagesPage /></PermissionRoute>} />
           <Route path="/administration/:id/stages/:stageId" element={<PermissionRoute permission="ADMINISTRATION"><TournamentAdminStageBoardPage /></PermissionRoute>} />
@@ -76,6 +88,7 @@ function App() {
         <Route path="/playoff-match/:code" element={<PlayoffMatchAccessPage />} />
         <Route path="/playoff-match/:code/:matchId/scorecard" element={<PlayoffMatchScorecardPage />} />
         <Route path="/salidas/:codigo" element={<PublicTeeSheetPage />} />
+        <Route path="/estado-de-cuenta" element={<PublicAccountPage />} />
       </Routes>
     </AuthProvider>
   )

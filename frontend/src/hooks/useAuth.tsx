@@ -17,6 +17,8 @@ interface AuthContextType {
   isSuperAdmin: boolean;
   /** false para el rol USER: puede crear/editar players, torneos, torneos administrativos, campo, tees y hoyos, pero no eliminarlos */
   canDelete: boolean;
+  /** true para superadmin y ADMIN_CLUB: pueden ver Cuentas y editar los links de planillas */
+  canManageAccounts: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -101,9 +103,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const isSuperAdmin = user?.role === 'ADMIN';
   const canDelete = user?.role !== 'USER';
+  const canManageAccounts = user?.role === 'ADMIN' || user?.role === 'ADMIN_CLUB';
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, updateCurrentUser, isLoading, hasPermission, isSuperAdmin, canDelete }}>
+    <AuthContext.Provider value={{ user, login, logout, updateCurrentUser, isLoading, hasPermission, isSuperAdmin, canDelete, canManageAccounts }}>
       {children}
     </AuthContext.Provider>
   );
