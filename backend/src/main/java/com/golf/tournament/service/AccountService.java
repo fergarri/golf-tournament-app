@@ -376,8 +376,9 @@ public class AccountService {
     }
 
     /**
-     * Busca un único socio cuyo nombre completo coincida con el texto de la planilla.
+     * Busca un único socio cuyo nombre coincida con el texto de la planilla.
      * No parte el apellido compuesto: compara contra apellido + nombre ya guardados.
+     * Si hay más de un socio con el mismo apellido y nombre, no se asigna.
      */
     private Player findUniquePlayerByName(List<Player> clubPlayers, String sheetName) {
         String normalizedSheet = normalizePersonName(sheetName);
@@ -388,6 +389,7 @@ public class AccountService {
 
         List<Player> exactMatches = new ArrayList<>();
         List<Player> prefixMatches = new ArrayList<>();
+        List<Player> shortNameMatches = new ArrayList<>();
         for (Player player : clubPlayers) {
             String fullName = normalizePersonName(player.getApellido() + " " + player.getNombre());
             String reverseName = normalizePersonName(player.getNombre() + " " + player.getApellido());
@@ -404,25 +406,59 @@ public class AccountService {
             } else if (normalizedSheet.startsWith(fullName + " ")
                     || normalizedSheet.startsWith(reverseName + " ")) {
                 prefixMatches.add(player);
+            } else if (matchesShortName(normalizedSheet, player)) {
+                shortNameMatches.add(player);
             }
         }
         if (exactMatches.size() == 1) {
-            return exactMatches.get(0);
+            return uniqueNameOrNull(clubPlayers, exactMatches.get(0));
         }
         if (!exactMatches.isEmpty()) {
             return null;
         }
-        if (prefixMatches.isEmpty()) {
-            return null;
+        if (!prefixMatches.isEmpty()) {
+            int longest = prefixMatches.stream()
+                    .mapToInt(player -> normalizePersonName(player.getApellido() + " " + player.getNombre()).length())
+                    .max()
+                    .orElse(0);
+            List<Player> longestMatches = prefixMatches.stream()
+                    .filter(player -> normalizePersonName(player.getApellido() + " " + player.getNombre()).length() == longest)
+                    .toList();
+            return longestMatches.size() == 1 ? uniqueNameOrNull(clubPlayers, longestMatches.get(0)) : null;
         }
-        int longest = prefixMatches.stream()
-                .mapToInt(player -> normalizePersonName(player.getApellido() + " " + player.getNombre()).length())
-                .max()
-                .orElse(0);
-        List<Player> longestMatches = prefixMatches.stream()
-                .filter(player -> normalizePersonName(player.getApellido() + " " + player.getNombre()).length() == longest)
-                .toList();
-        return longestMatches.size() == 1 ? longestMatches.get(0) : null;
+        return shortNameMatches.size() == 1 ? uniqueNameOrNull(clubPlayers, shortNameMatches.get(0)) : null;
+    }
+
+    /**
+     * Coincide apellido + primer nombre, por ejemplo "Garrido Fernando-Vita Digital SRL"
+     * con el socio Garrido / Fernando Manuel.
+     */
+    private boolean matchesShortName(String normalizedSheet, Player player) {
+        String shortName = shortPersonName(player);
+        if (shortName.isBlank()) {
+            return false;
+        }
+        return normalizedSheet.equals(shortName) || normalizedSheet.startsWith(shortName + " ");
+    }
+
+    private String shortPersonName(Player player) {
+        String apellido = normalizePersonName(player.getApellido());
+        String nombre = normalizePersonName(player.getNombre());
+        if (apellido.isBlank() || nombre.isBlank()) {
+            return "";
+        }
+        String firstName = nombre.split(" ")[0];
+        return (apellido + " " + firstName).trim();
+    }
+
+    /** Si hay otro socio con el mismo apellido y nombre, la coincidencia es ambigua. */
+    private Player uniqueNameOrNull(List<Player> clubPlayers, Player candidate) {
+        String candidateName = normalizePersonName(candidate.getApellido() + " " + candidate.getNombre());
+        long sameNameCount = clubPlayers.stream()
+                .filter(player -> candidateName.equals(
+                        normalizePersonName(player.getApellido() + " " + player.getNombre())))
+                .count();
+        return sameNameCount == 1 ? candidate : null;
     }
 
     private String normalizePersonName(String value) {
