@@ -45,3 +45,8 @@ logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Claude Code (herramientas locales, la app no las usa)
+.claude/
+.agents/
+skills-lock.json
