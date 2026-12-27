@@ -15,14 +15,12 @@ import ManageHolesModal from '../components/ManageHolesModal';
 import ManageTeesModal from '../components/ManageTeesModal';
 import { Button } from '../components/ui/button';
 import { Upload, ChevronDown, ChevronRight, ArrowLeft } from 'lucide-react';
-import '../components/Form.css';
-import '../components/ManageHolesModal.css';
 import './CourseAdministrationPage.css';
 
 const generoLabel = (genero?: string) => (genero === 'F' ? 'Damas' : 'Caballeros');
 
 const formatDecimal = (value: number | null | undefined) => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '-';
   return Number(value).toFixed(1);
 };
 
@@ -33,7 +31,7 @@ const nineHoleRatingsLabel = (tee?: CourseTee) => {
   if (!tee || tee.courseRatingIda == null || tee.slopeRatingIda == null) {
     return 'Sin calificación de 9 hoyos cargada';
   }
-  return `CR Ida ${formatDecimal(tee.courseRatingIda)} · Slope Ida ${tee.slopeRatingIda}` +
+  return `CR Ida ${formatDecimal(tee.courseRatingIda)}, Slope Ida ${tee.slopeRatingIda}` +
     (tee.courseRatingVuelta != null && tee.slopeRatingVuelta != null
       ? ` · CR Vuelta ${formatDecimal(tee.courseRatingVuelta)} · Slope Vuelta ${tee.slopeRatingVuelta}`
       : '');
@@ -83,7 +81,6 @@ const CourseAdministrationPage = () => {
   const [hcpSheetUrlDraft, setHcpSheetUrlDraft] = useState('');
   const [accountsSheetUrlDraft, setAccountsSheetUrlDraft] = useState('');
   const [savingConfig, setSavingConfig] = useState(false);
-  const [hcpSheetHelpVisible, setHcpSheetHelpVisible] = useState(false);
 
   // Import de Calificación 9 Hoyos (Reporte de Tarjeta AAG): matching automático por Salida,
   // sin paso de selección de tees.
@@ -378,15 +375,15 @@ const CourseAdministrationPage = () => {
           </div>
           <div>
             <span>País</span>
-            <strong>{course.pais || '—'}</strong>
+            <strong>{course.pais || '-'}</strong>
           </div>
           <div>
             <span>Provincia</span>
-            <strong>{course.provincia || '—'}</strong>
+            <strong>{course.provincia || '-'}</strong>
           </div>
           <div>
             <span>Ciudad</span>
-            <strong>{course.ciudad || '—'}</strong>
+            <strong>{course.ciudad || '-'}</strong>
           </div>
           <div>
             <span>Cantidad de hoyos</span>
@@ -394,11 +391,11 @@ const CourseAdministrationPage = () => {
           </div>
           <div>
             <span>Handicap Course</span>
-            <strong>{course.courseRating ?? '—'}</strong>
+            <strong>{course.courseRating ?? '-'}</strong>
           </div>
           <div>
             <span>Slope Rating</span>
-            <strong>{course.slopeRating ?? '—'}</strong>
+            <strong>{course.slopeRating ?? '-'}</strong>
           </div>
         </div>
       </section>
@@ -424,54 +421,7 @@ const CourseAdministrationPage = () => {
           </div>
         </div>
         <div className="form-group">
-          <div className="course-config-label-row">
-            <label htmlFor="hcpSheetUrl">Link planilla de HCP pública</label>
-            <div style={{ position: 'relative' }}>
-              <button
-                type="button"
-                aria-label="Información de la actualización automática"
-                onMouseEnter={() => setHcpSheetHelpVisible(true)}
-                onMouseLeave={() => setHcpSheetHelpVisible(false)}
-                style={{
-                  background: '#3498db',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '22px',
-                  height: '22px',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  cursor: 'default',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                ?
-              </button>
-              {hcpSheetHelpVisible && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    bottom: '130%',
-                    left: 0,
-                    background: '#2c3e50',
-                    color: '#fff',
-                    borderRadius: '6px',
-                    padding: '0.6rem 0.8rem',
-                    fontSize: '0.8rem',
-                    lineHeight: '1.4',
-                    width: '280px',
-                    zIndex: 100,
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-                  }}
-                >
-                  La ejecución de actualización automática se realiza los días jueves 09:00 AM de cada semana.
-                </div>
-              )}
-            </div>
-          </div>
+          <label htmlFor="hcpSheetUrl">Link planilla de HCP pública</label>
           <input
             id="hcpSheetUrl"
             type="url"
@@ -480,6 +430,7 @@ const CourseAdministrationPage = () => {
             disabled={!configEditing || savingConfig}
             placeholder="https://docs.google.com/spreadsheets/d/..."
           />
+          <small>Se actualiza automáticamente todos los jueves a las 09:00.</small>
         </div>
         <div className="form-group">
           <label htmlFor="accountsSheetUrl">Link planilla de Cuentas</label>
@@ -535,17 +486,17 @@ const CourseAdministrationPage = () => {
                     <td>{hole.par}</td>
                     <td>{hole.handicap}</td>
                     {activeTees.map((tee) => (
-                      <td key={tee.id}>{hole.distancesByTee?.[tee.id] ?? '—'}</td>
+                      <td key={tee.id}>{hole.distancesByTee?.[tee.id] ?? '-'}</td>
                     ))}
                   </tr>
                 ))}
                 <tr className="totals-row">
-                  <td><strong>TOTAL</strong></td>
+                  <td><strong>Total</strong></td>
                   <td><strong>{totalPar}</strong></td>
                   <td></td>
                   {activeTees.map((tee) => {
                     const total = holes.reduce((sum, hole) => sum + (hole.distancesByTee?.[tee.id] || 0), 0);
-                    return <td key={tee.id}><strong>{total || '—'}</strong></td>;
+                    return <td key={tee.id}><strong>{total || '-'}</strong></td>;
                   })}
                 </tr>
               </tbody>
@@ -661,9 +612,9 @@ const CourseAdministrationPage = () => {
                 handleFile(e.dataTransfer.files?.[0]);
               }}
             >
-              <Upload className="h-6 w-6 text-slate-400" />
+              <Upload className="h-6 w-6 text-pencil-soft" />
               <p>Arrastrá la planilla aquí o buscala en tu equipo</p>
-              {importKind && <p className="text-xs text-slate-500">{importCopy[importKind].hint}</p>}
+              {importKind && <p className="text-pencil-soft">{importCopy[importKind].hint}</p>}
               <input
                 type="file"
                 accept=".xlsx"
@@ -762,7 +713,7 @@ const CourseAdministrationPage = () => {
                   <strong>{teeTitle({ nombre: r.teeNombre, genero: r.genero })}:</strong> {r.message}
                   {r.imported && (
                     <span className="hcp-nine-hole-info">
-                      {' '}CR Ida {formatDecimal(r.courseRatingIda)} · Slope Ida {r.slopeRatingIda ?? '—'}
+                      {' '}CR Ida {formatDecimal(r.courseRatingIda)}, Slope Ida {r.slopeRatingIda ?? '-'}
                     </span>
                   )}
                 </li>
@@ -786,9 +737,9 @@ const CourseAdministrationPage = () => {
                 handleNineHoleFile(e.dataTransfer.files?.[0]);
               }}
             >
-              <Upload className="h-6 w-6 text-slate-400" />
+              <Upload className="h-6 w-6 text-pencil-soft" />
               <p>Arrastrá la planilla aquí o buscala en tu equipo</p>
-              <p className="text-xs text-slate-500">Reporte de Tarjeta (AAG), formato .xlsx</p>
+              <p className="text-pencil-soft">Reporte de Tarjeta (AAG), formato .xlsx</p>
               <input
                 type="file"
                 accept=".xlsx"

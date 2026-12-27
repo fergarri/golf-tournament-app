@@ -229,7 +229,7 @@ const LeaderboardTable = ({
                   >
                     Pagado
                   </CheckboxField>
-                  <ActionMenu items={getMenuItems(entry)} appearance="brand" subject={entry.playerName} />
+                  <ActionMenu items={getMenuItems(entry)} subject={entry.playerName} />
                 </div>
               </li>
             );
@@ -287,7 +287,7 @@ const LeaderboardTable = ({
                   </CheckboxField>
                 </td>
                 <td className="px-1 py-2 2xl:px-2">
-                  <ActionMenu items={getMenuItems(entry)} appearance="brand" subject={entry.playerName} />
+                  <ActionMenu items={getMenuItems(entry)} subject={entry.playerName} />
                 </td>
               </tr>
             ))}

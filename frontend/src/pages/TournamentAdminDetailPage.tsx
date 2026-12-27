@@ -9,9 +9,9 @@ import Modal from '../components/Modal';
 import ScoringConfigSection from '../components/ScoringConfigSection';
 import { formatDateSafe } from '../utils/dateUtils';
 import { formatCurrency } from '../utils/currencyUtils';
-import '../components/Form.css';
-import '../components/Table.css';
-import './TournamentLeaderboardPage.css';
+import SearchField from '../components/SearchField';
+import CheckboxField from '../components/CheckboxField';
+import { Button } from '../components/ui/button';
 
 const TournamentAdminDetailPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -210,15 +210,28 @@ const TournamentAdminDetailPage = () => {
 
   const cuotaColumns = Array.from({ length: detail.cantidadCuotas }, (_, i) => i + 1);
 
+  const renderActions = (inscriptionId: number, playerName: string) => (
+    <ActionMenu
+      subject={playerName}
+      items={[
+        {
+          label: 'Dar de baja',
+          variant: 'danger',
+          onClick: () => handleRemoveInscription(inscriptionId, playerName),
+        },
+      ]}
+    />
+  );
+
   return (
     <div className="leaderboard-page">
       <div className="leaderboard-header">
         <div className="header-actions">
           <button onClick={() => navigate('/administration')} className="btn-back">
-            ← Volver a Administración
+            Volver a Administración
           </button>
           <button onClick={loadData} className="btn-refresh" disabled={loading}>
-            {loading ? '⟳ Actualizando...' : '⟳ Actualizar'}
+            {loading ? 'Actualizando...' : 'Actualizar'}
           </button>
           <button
             onClick={handleInscribe}
@@ -245,23 +258,7 @@ const TournamentAdminDetailPage = () => {
             disabled={exportingExcel}
             className="btn-export"
           >
-            {exportingExcel ? 'Descargando...' : '⬇ Inscriptos Excel'}
-          </button>
-          <button
-            onClick={handleSavePayments}
-            className="btn-save-payments"
-            disabled={saving || paymentChanges.size === 0}
-            style={{
-              backgroundColor: paymentChanges.size > 0 ? '#4CAF50' : '#ccc',
-              color: 'white',
-              padding: '10px 20px',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: paymentChanges.size > 0 ? 'pointer' : 'not-allowed',
-              fontWeight: 'bold',
-            }}
-          >
-            {saving ? 'Guardando...' : `Guardar Pagos ${paymentChanges.size > 0 ? `(${paymentChanges.size})` : ''}`}
+            {exportingExcel ? 'Descargando...' : 'Inscriptos Excel'}
           </button>
         </div>
 
@@ -282,43 +279,19 @@ const TournamentAdminDetailPage = () => {
             </span>
             <span className="detail-item">
               <strong>Total Recaudado:</strong>{' '}
-              <span style={{ color: '#4CAF50', fontWeight: 'bold' }}>
-                ${formatCurrency(calculatedTotalRecaudado)}
-              </span>
+              <span className="font-bold">${formatCurrency(calculatedTotalRecaudado)}</span>
             </span>
           </div>
         </div>
       </div>
 
-      <div className="search-container" style={{ marginBottom: '1.5rem' }}>
-        <div className="search-input-wrapper" style={{ width: '50%' }}>
-          <input
-            type="text"
-            placeholder="Buscar jugadores por nombre, email o teléfono"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-            style={{
-              width: '100%',
-              padding: '0.75rem 2rem 0.75rem 1rem',
-              fontSize: '1rem',
-              border: '1px solid #e0e0e0',
-              borderRadius: '4px',
-              transition: 'border-color 0.3s',
-            }}
-            onFocus={(e) => (e.target.style.borderColor = '#3498db')}
-            onBlur={(e) => (e.target.style.borderColor = '#e0e0e0')}
-          />
-          {searchQuery && (
-            <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-          )}
-        </div>
-        {searchQuery && (
-          <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: '#7f8c8d' }}>
-            Mostrando {filteredInscriptions.length} de {detail.inscriptions.length} jugadores
-          </p>
-        )}
-      </div>
+      <SearchField
+        className="mb-5"
+        label="Buscar jugadores por nombre, email o teléfono"
+        value={searchQuery}
+        onChange={setSearchQuery}
+        summary={`Mostrando ${filteredInscriptions.length} de ${detail.inscriptions.length} jugadores.`}
+      />
 
       {error && <div className="error-message">{error}</div>}
 
@@ -328,70 +301,111 @@ const TournamentAdminDetailPage = () => {
           <p>No hay jugadores inscriptos en este torneo administrativo</p>
         </div>
       ) : (
-        <div className="leaderboard-container">
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '60px', textAlign: 'center' }}>#</th>
-                  <th>Jugador</th>
-                  <th>Teléfono</th>
-                  <th>Email</th>
-                  {cuotaColumns.map(n => (
-                    <th key={n} style={{ textAlign: 'center', minWidth: '80px' }}>
-                      Cuota {n}
-                    </th>
-                  ))}
-                  <th style={{ textAlign: 'center', minWidth: '80px' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredInscriptions.length === 0 ? (
-                  <tr>
-                    <td colSpan={5 + cuotaColumns.length} className="empty-row">
-                      No hay jugadores que coincidan con la búsqueda
-                    </td>
-                  </tr>
-                ) : (
-                  filteredInscriptions.map((inscription, index) => (
-                    <tr key={inscription.inscriptionId}>
-                      <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
-                      <td>
-                        <span className="truncated-label" title={inscription.playerName}>{inscription.playerName}</span>
-                      </td>
-                      <td>{inscription.telefono || '-'}</td>
-                      <td>{inscription.email || '-'}</td>
-                      {cuotaColumns.map(n => {
-                        const payment = inscription.payments.find(p => p.cuotaNumber === n);
-                        if (!payment) return <td key={n} style={{ textAlign: 'center' }}>-</td>;
+        <>
+          {filteredInscriptions.length === 0 && (
+            <div className="empty-state">No hay jugadores que coincidan con la búsqueda.</div>
+          )}
+
+          {filteredInscriptions.length > 0 && (
+            <>
+              <ul className="divide-y divide-line rounded-md border border-line bg-white xl:hidden">
+                {filteredInscriptions.map((inscription, index) => (
+                  <li key={inscription.inscriptionId} className="p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="min-w-7 text-lg tabular-nums text-pencil-soft">{index + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-lg font-bold leading-snug">{inscription.playerName}</p>
+                        {inscription.telefono && <p>{inscription.telefono}</p>}
+                        {inscription.email && <p className="break-all">{inscription.email}</p>}
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-5">
+                      {cuotaColumns.map((n) => {
+                        const payment = inscription.payments.find((p) => p.cuotaNumber === n);
+                        if (!payment) return null;
                         return (
-                          <td key={n} style={{ textAlign: 'center' }}>
-                            <input
-                              type="checkbox"
-                              checked={getPaymentStatus(payment.paymentId, payment.pagado)}
-                              onChange={(e) => handlePaymentChange(payment.paymentId, e.target.checked)}
-                              style={{ cursor: 'pointer', width: '18px', height: '18px' }}
-                            />
-                          </td>
+                          <CheckboxField
+                            key={n}
+                            checked={getPaymentStatus(payment.paymentId, payment.pagado)}
+                            onChange={(checked) => handlePaymentChange(payment.paymentId, checked)}
+                          >
+                            Cuota {n}
+                          </CheckboxField>
                         );
                       })}
-                      <td style={{ textAlign: 'center' }}>
-                        <ActionMenu
-                          items={[
-                            {
-                              label: 'Dar de baja',
-                              variant: 'danger',
-                              onClick: () => handleRemoveInscription(inscription.inscriptionId, inscription.playerName),
-                            },
-                          ]}
-                        />
-                      </td>
+                    </div>
+                    <div className="mt-2 flex justify-end">{renderActions(inscription.inscriptionId, inscription.playerName)}</div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto rounded-md border border-line bg-white xl:block">
+                <table className="w-full text-left text-base">
+                  <thead className="bg-mist">
+                    <tr className="[&_th]:px-3 [&_th]:py-3 [&_th]:font-bold">
+                      <th scope="col">N°</th>
+                      <th scope="col">Jugador</th>
+                      <th scope="col">Teléfono</th>
+                      <th scope="col">Email</th>
+                      {cuotaColumns.map((n) => (
+                        <th key={n} scope="col" className="whitespace-nowrap text-center">Cuota {n}</th>
+                      ))}
+                      <th scope="col">Acciones</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {filteredInscriptions.map((inscription, index) => (
+                      <tr key={inscription.inscriptionId} className="hover:bg-mist/40 [&_td]:px-3 [&_td]:py-2">
+                        <td className="tabular-nums">{index + 1}</td>
+                        <td className="font-semibold">
+                          <span className="truncated-label" title={inscription.playerName}>{inscription.playerName}</span>
+                        </td>
+                        <td className="whitespace-nowrap">{inscription.telefono || '-'}</td>
+                        <td>{inscription.email || '-'}</td>
+                        {cuotaColumns.map((n) => {
+                          const payment = inscription.payments.find((p) => p.cuotaNumber === n);
+                          return (
+                            <td key={n} className="text-center">
+                              {payment ? (
+                                <CheckboxField
+                                  className="justify-center"
+                                  aria-label={`Cuota ${n} de ${inscription.playerName}`}
+                                  checked={getPaymentStatus(payment.paymentId, payment.pagado)}
+                                  onChange={(checked) => handlePaymentChange(payment.paymentId, checked)}
+                                >
+                                  {null}
+                                </CheckboxField>
+                              ) : (
+                                '-'
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td>{renderActions(inscription.inscriptionId, inscription.playerName)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {/* Siempre a mano mientras se marcan cuotas a lo largo de la lista */}
+      {paymentChanges.size > 0 && (
+        <div className="sticky bottom-3 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-fairway p-3 pl-4 text-white shadow-lg">
+          <p className="text-base font-semibold" role="status">
+            {paymentChanges.size === 1 ? '1 pago sin guardar' : `${paymentChanges.size} pagos sin guardar`}
+          </p>
+          <Button
+            type="button"
+            className="bg-tee font-bold text-pencil hover:bg-white"
+            onClick={handleSavePayments}
+            disabled={saving}
+          >
+            {saving ? 'Guardando...' : 'Guardar pagos'}
+          </Button>
         </div>
       )}
 
@@ -402,7 +416,7 @@ const TournamentAdminDetailPage = () => {
         size="large"
         footer={
           !loadingPlayers ? (
-            <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+            <div className="form-actions">
               <button
                 type="button"
                 onClick={() => setShowInscriptionModal(false)}
@@ -488,7 +502,7 @@ const TournamentAdminDetailPage = () => {
         title="Configurar puntaje"
         size="large"
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button
               type="button"
               onClick={() => setShowScoringConfigModal(false)}

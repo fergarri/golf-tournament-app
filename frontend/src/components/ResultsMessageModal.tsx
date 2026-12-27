@@ -1,5 +1,5 @@
-import Modal from '../components/Modal';
-import '../components/Form.css';
+import Modal from './Modal';
+import ModalActions from './ModalActions';
 
 interface ResultsMessageModalProps {
   message: string | null;
@@ -11,45 +11,20 @@ const ResultsMessageModal = ({ message, onClose }: ResultsMessageModalProps) => 
     <Modal
       isOpen={message != null}
       onClose={onClose}
-      title="Mensaje Copiado"
+      title="Mensaje copiado"
       size="medium"
-    >
-      <div>
-        <pre
-          style={{
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            textAlign: 'left',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '8px',
-            padding: '1rem',
-            marginBottom: '1.25rem',
-            fontFamily: 'inherit',
-            fontSize: '0.9rem',
-            lineHeight: 1.5,
-            color: '#334155',
+      footer={
+        <ModalActions
+          onCancel={onClose}
+          cancelLabel="Cerrar"
+          onConfirm={() => {
+            if (message) navigator.clipboard.writeText(message);
           }}
-        >
-          {message}
-        </pre>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              if (message) {
-                navigator.clipboard.writeText(message);
-              }
-            }}
-          >
-            Copiar
-          </button>
-          <button type="button" className="btn btn-danger" onClick={onClose}>
-            Cerrar
-          </button>
-        </div>
-      </div>
+          confirmLabel="Copiar de nuevo"
+        />
+      }
+    >
+      <p className="whitespace-pre-wrap break-words rounded-md border border-line bg-mist p-4 text-base">{message}</p>
     </Modal>
   );
 };

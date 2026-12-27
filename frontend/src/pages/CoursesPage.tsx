@@ -8,7 +8,6 @@ import Table, { TableAction } from '../components/Table';
 import Modal from '../components/Modal';
 import ManageHolesModal from '../components/ManageHolesModal';
 import ManageTeesModal from '../components/ManageTeesModal';
-import '../components/Form.css';
 
 const CoursesPage = () => {
   const { isSuperAdmin } = useAuth();
@@ -242,7 +241,7 @@ const CoursesPage = () => {
         onClose={() => setShowModal(false)}
         title={editingCourse ? 'Editar Campo de Golf' : 'Crear Campo de Golf'}
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button type="button" onClick={() => setShowModal(false)} className="btn btn-cancel">
               Cancelar
             </button>

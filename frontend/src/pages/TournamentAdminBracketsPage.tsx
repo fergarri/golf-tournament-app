@@ -29,9 +29,8 @@ import {
   TournamentAdminPlayoffBrackets,
   TournamentAdminPlayoffBracketSlot,
 } from '../types';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
 import './TournamentAdminBracketsPage.css';
+import { Trophy } from 'lucide-react';
 
 type DragSourceData =
   | { type: 'slot'; slotId: number; playerId: number }
@@ -481,7 +480,7 @@ const TournamentAdminBracketsPage = () => {
 
   const tabs: Tab[] = [{ id: 'HCP', label: 'Con HCP' }];
   if (data.scratchApplicable) {
-    tabs.push({ id: 'SCRATCH', label: 'SCRATCH' });
+    tabs.push({ id: 'SCRATCH', label: 'Scratch' });
   }
 
   const renderSlot = (
@@ -573,7 +572,7 @@ const TournamentAdminBracketsPage = () => {
       <>
         {championSlot?.playerName && (
           <div className="bracket-champion-panel bracket-champion-panel-top">
-            <span className="trophy">🏆</span>
+            <Trophy className="size-7 shrink-0" aria-hidden="true" />
             <span>Campeón: {championSlot.playerName}</span>
           </div>
         )}
@@ -586,7 +585,7 @@ const TournamentAdminBracketsPage = () => {
             {activeBracket.status === 'CONFIRMED' && (
               <span className="bracket-lock-hint">
                 {roundSessions.length > 0
-                  ? 'Las posiciones de las etapas con código no se pueden cambiar. Reiniciá la ronda (↺) para volver a editarlas.'
+                  ? 'Las posiciones de las etapas con código no se pueden cambiar. Reiniciá la ronda para volver a editarlas.'
                   : 'Las posiciones quedan fijas al confirmar. Usá Revertir a edición para volver a ubicar jugadores.'}
               </span>
             )}
@@ -596,7 +595,7 @@ const TournamentAdminBracketsPage = () => {
                 className="btn-compact btn-compact-secondary"
                 onClick={() => handleShuffle(activeBracket)}
               >
-                🎲 Sortear Llaves
+                Sortear llaves
               </button>
             )}
             {activeBracket.status === 'DRAFT' && (
@@ -606,7 +605,7 @@ const TournamentAdminBracketsPage = () => {
                 onClick={() => handleSeedByRanking(activeBracket)}
                 title="Ubica a los clasificados según la Tabla de Play Off. El 1° queda arriba y el 2° abajo, y solo se pueden cruzar en la final."
               >
-                🌱 Cabezas de Serie
+                Cabezas de serie
               </button>
             )}
           </div>
@@ -726,7 +725,7 @@ const TournamentAdminBracketsPage = () => {
                                   className="btn-compact btn-compact-primary bracket-round-action bracket-no-pan"
                                   onClick={() => openStartRoundModal(activeBracket.bracketId, round.roundNumber)}
                                 >
-                                  ▶ Iniciar Ronda
+                                  Iniciar ronda
                                 </button>
                               )}
                               {session && (
@@ -751,7 +750,7 @@ const TournamentAdminBracketsPage = () => {
                                     }
                                     title="Reiniciar ronda. Quita el código y permite volver a editar las posiciones."
                                   >
-                                    ↺
+                                    Reiniciar
                                   </button>
                                 </div>
                               )}
@@ -776,7 +775,7 @@ const TournamentAdminBracketsPage = () => {
                                           }`}
                                         >
                                           {match.status === 'FINISHED'
-                                            ? `✔ ${match.winnerPlayerId === match.playerAId ? match.playerAName : match.playerBName} — ${match.resultSummary}`
+                                            ? `Ganó ${match.winnerPlayerId === match.playerAId ? match.playerAName : match.playerBName}: ${match.resultSummary}`
                                             : match.liveStatusLabel}
                                         </div>
                                       )}
@@ -804,10 +803,10 @@ const TournamentAdminBracketsPage = () => {
       <div className="leaderboard-header">
         <div className="header-actions">
           <button onClick={() => navigate(`/administration/${tournamentAdminId}/stages`)} className="btn-back">
-            ← Volver a Etapas
+            Volver a Etapas
           </button>
           <button onClick={loadData} className="btn-refresh">
-            ⟳ Actualizar
+            Actualizar
           </button>
           <button type="button" onClick={copyPublicBracketsLink} className="btn-compact btn-compact-primary">
             Link llaves públicas
@@ -820,12 +819,12 @@ const TournamentAdminBracketsPage = () => {
 
       {error && <div className="error-message">{error}</div>}
 
-      <Tabs tabs={tabs} activeTab={activeTab} onTabChange={(tabId) => setActiveTab(tabId as PlayoffScoreType)} />
+      <Tabs label="Clasificación" tabs={tabs} activeTab={activeTab} onTabChange={(tabId) => setActiveTab(tabId as PlayoffScoreType)} />
 
       {!bracket ? (
         <div className="brackets-generate-panel">
           <p>
-            Todavía no se generó la llave {activeTab === 'HCP' ? 'Con HCP' : 'SCRATCH'} de este torneo. Se armará
+            Todavía no se generó la llave {activeTab === 'HCP' ? 'con HCP' : 'scratch'} de este torneo. Se armará
             con los jugadores clasificados según la Tabla de Play Off (asegurate de haber calculado los puntos
             antes).
           </p>
@@ -864,15 +863,14 @@ const TournamentAdminBracketsPage = () => {
         cancelText="Cancelar"
       />
 
-      <Modal isOpen={showCopyLinkModal} onClose={() => setShowCopyLinkModal(false)} title="Link copiado" size="medium">
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem', color: '#27ae60', marginBottom: '1rem' }}>✓</div>
-          <p style={{ marginBottom: '1rem' }}>El link fue copiado al portapapeles</p>
-          <button type="button" onClick={() => setShowCopyLinkModal(false)} className="btn btn-primary">
-            Cerrar
-          </button>
-        </div>
-      </Modal>
+      <Modal
+        isOpen={showCopyLinkModal}
+        onClose={() => setShowCopyLinkModal(false)}
+        title="Link copiado"
+        message="El link fue copiado al portapapeles."
+        type="success"
+        confirmText="Cerrar"
+      />
 
       <Modal
         isOpen={startRoundModal !== null}
@@ -880,8 +878,8 @@ const TournamentAdminBracketsPage = () => {
         title="Iniciar Ronda"
         size="medium"
       >
-        <div style={{ padding: '0.5rem 0' }}>
-          <p style={{ marginBottom: '1rem', color: '#555' }}>
+        <div>
+          <p className="mb-5">
             Se va a generar un código único para que los jugadores de esta ronda carguen sus tarjetas de
             Match Play. Elegí los tees de salida y la cantidad de hoyos a jugar.
           </p>
@@ -954,25 +952,23 @@ const TournamentAdminBracketsPage = () => {
         title="Ronda iniciada"
         size="medium"
       >
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem', color: '#27ae60', marginBottom: '1rem' }}>✓</div>
-          <p style={{ marginBottom: '0.5rem' }}>Compartí este link con los jugadores para que carguen sus tarjetas:</p>
-          <p style={{ fontSize: '1.1rem', fontWeight: 700, wordBreak: 'break-all', marginBottom: '0.5rem' }}>
-            {newRoundCode && getRoundLink(newRoundCode)}
-          </p>
-          <p style={{ fontSize: '0.85rem', color: '#7f8c8d', marginBottom: '1rem' }}>
-            Código de la ronda: <strong>{newRoundCode}</strong>
-          </p>
+        <p className="mb-2">Compartí este link con los jugadores para que carguen sus tarjetas:</p>
+        <p className="mb-4 break-all rounded-md bg-mist p-3 text-lg font-bold">
+          {newRoundCode && getRoundLink(newRoundCode)}
+        </p>
+        <p className="mb-6">
+          Código de la ronda: <strong>{newRoundCode}</strong>
+        </p>
+        <div className="form-actions">
+          <button type="button" onClick={() => setNewRoundCode(null)} className="btn btn-cancel">
+            Cerrar
+          </button>
           <button
             type="button"
             className="btn btn-primary"
-            style={{ marginRight: '0.5rem' }}
             onClick={() => newRoundCode && copyRoundLink(newRoundCode)}
           >
             Copiar link
-          </button>
-          <button type="button" onClick={() => setNewRoundCode(null)} className="btn btn-cancel">
-            Cerrar
           </button>
         </div>
       </Modal>

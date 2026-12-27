@@ -9,8 +9,14 @@ import PublicScorecardModal, { PublicPlayerName, PublicScorecardOpenRequest } fr
 import { formatDateSafe } from '../utils/dateUtils';
 import { standardRank } from '../utils/ranking';
 import { getScorecardStatusLabel } from '../utils/scorecardStatusLabel';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
+import SearchField from '../components/SearchField';
+import { cn } from '@/lib/utils';
+
+const PRIZE_LABELS: Record<string, string> = {
+  LONG_DRIVER: 'Long Driver',
+  BEST_DRIVER: 'Best Driver',
+  BEST_APPROACH: 'Best Approach',
+};
 
 const PublicLeaderboardPage = () => {
   const { codigo } = useParams<{ codigo: string }>();
@@ -56,7 +62,7 @@ const PublicLeaderboardPage = () => {
       setTournamentScores(scoresData ?? []);
       setError('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error loading leaderboard');
+      setError(err.response?.data?.message || 'No se pudo cargar el leaderboard');
     } finally {
       setLoading(false);
     }
@@ -258,13 +264,6 @@ const PublicLeaderboardPage = () => {
     return `${scoreToPar}`;
   };
 
-  const getPositionClass = (position: number) => {
-    if (position === 1) return 'position-first';
-    if (position === 2) return 'position-second';
-    if (position === 3) return 'position-third';
-    return '';
-  };
-
   // Apply search filter to the category-filtered leaderboard
   const filteredLeaderboard = searchQuery
     ? filteredByCategory.filter((entry: LeaderboardEntry) =>
@@ -279,9 +278,9 @@ const PublicLeaderboardPage = () => {
       header: 'Pos',
       accessor: (row: LeaderboardEntry) => {
         const label = getScorecardStatusLabel(row.status, Boolean(row.scorecardId));
-        if (label) return <span style={{ color: label.color, fontWeight: 'bold' }}>{label.code}</span>;
+        if (label) return <span className="text-base font-bold text-pencil-soft">{label.code}</span>;
         return row.position && row.position > 0 ? (
-          <span className={`position ${getPositionClass(row.position)}`}>{row.position}</span>
+          <span className={cn('inline-flex size-10 items-center justify-center rounded-md text-xl font-extrabold', row.position === 1 ? 'bg-tee' : 'bg-mist')}>{row.position}</span>
         ) : (
           <span>-</span>
         );
@@ -341,7 +340,7 @@ const PublicLeaderboardPage = () => {
           : row.scoreToPar;
         if (toPar == null) return <span>-</span>;
         return (
-          <span className={`score-to-par ${toPar < 0 ? 'under-par' : toPar > 0 ? 'over-par' : 'even-par'}`}>
+          <span className={cn('font-bold', toPar < 0 ? 'text-green-800' : toPar > 0 ? 'text-red-700' : 'text-pencil')}>
             {getScoreToPar(toPar)}
           </span>
         );
@@ -369,7 +368,7 @@ const PublicLeaderboardPage = () => {
         const ts = activeScoreMap.get(row.playerId);
         if (!ts) return <span>-</span>;
         return (
-          <strong style={{ color: '#2980b9' }}>
+          <strong className="text-lg">
             {ts.totalPoints}{daPlayerIds.has(row.playerId) ? ' (DA)' : ''}
           </strong>
         );
@@ -391,7 +390,7 @@ const PublicLeaderboardPage = () => {
       <div className="leaderboard-header">
         <div className="tournament-info">
           <h1>{tournament?.nombre}</h1>
-          {tournament?.estado === 'FINALIZED' && <span className="final-badge">RESULTADOS FINALES</span>}
+          {tournament?.estado === 'FINALIZED' && <span className="final-badge">Resultados finales</span>}
           <div className="tournament-details">
             <span className="detail-item">
               <strong>Campo:</strong> {tournament?.courseName}
@@ -407,24 +406,14 @@ const PublicLeaderboardPage = () => {
             </span>
           </div>
           {(tournament?.prizes || []).length > 0 && (
-            <div style={{ marginTop: '0.75rem', color: '#7f8c8d', fontSize: '0.95rem' }}>
-              {(tournament?.prizes || []).map((prize) => {
-                const labels: Record<string, string> = {
-                  LONG_DRIVER: 'Long Driver',
-                  BEST_DRIVER: 'Best Driver',
-                  BEST_APPROACH: 'Best Approach',
-                };
-                return (
-                  <div key={prize.id} style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.50rem' }}>
-                    <strong style={{ color: '#2c3e50' }}>{labels[prize.prizeType] || prize.prizeType}:</strong>
-                    {prize.winnerName
-                      ? <span>{prize.winnerName}</span>
-                      : <em>Pendiente</em>
-                    }
-                  </div>
-                );
-              })}
-            </div>
+            <dl className="mt-3 space-y-1 text-base">
+              {(tournament?.prizes || []).map((prize) => (
+                <div key={prize.id} className="flex flex-wrap gap-x-1.5">
+                  <dt className="text-pencil-soft">{PRIZE_LABELS[prize.prizeType] || prize.prizeType}</dt>
+                  <dd className="font-bold">{prize.winnerName || 'Pendiente'}</dd>
+                </div>
+              ))}
+            </dl>
           )}
         </div>
       </div>
@@ -437,39 +426,13 @@ const PublicLeaderboardPage = () => {
         />
       )}
 
-      <div className="search-container" style={{ marginBottom: '1.5rem' }}>
-        <div className="search-input-wrapper" style={{ width: '50%' }}>
-          <input
-            type="text"
-            placeholder="Buscar jugadores por nombre, matrícula o club"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-            style={{
-              width: '100%',
-              padding: '0.75rem 2rem 0.75rem 1rem',
-              fontSize: '1rem',
-              border: '1px solid #e0e0e0',
-              borderRadius: '4px',
-              transition: 'border-color 0.3s',
-            }}
-            onFocus={(e) => e.target.style.borderColor = '#3498db'}
-            onBlur={(e) => e.target.style.borderColor = '#e0e0e0'}
-          />
-          {searchQuery && (
-            <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-          )}
-        </div>
-        {searchQuery && (
-          <p style={{ 
-            marginTop: '0.5rem', 
-            fontSize: '0.875rem', 
-            color: '#7f8c8d' 
-          }}>
-            Mostrando {filteredLeaderboard.length} de {filteredByCategory.length} jugadores
-          </p>
-        )}
-      </div>
+      <SearchField
+        className="mb-5"
+        label="Buscar jugadores por nombre, matrícula o club"
+        value={searchQuery}
+        onChange={setSearchQuery}
+        summary={`Mostrando ${filteredLeaderboard.length} de ${filteredByCategory.length} jugadores.`}
+      />
 
       {error && <div className="error-message">{error}</div>}
 
@@ -480,18 +443,16 @@ const PublicLeaderboardPage = () => {
         </div>
       ) : (
         <>
-          <div className="leaderboard-container">
-            <Table 
-              data={filteredLeaderboard} 
-              columns={columns} 
-              emptyMessage="No hay jugadores que coincidan con la búsqueda"
-              getRowKey={(row) => row.playerId}
-            />
-          </div>
+          <Table 
+            data={filteredLeaderboard} 
+            columns={columns} 
+            emptyMessage="No hay jugadores que coincidan con la búsqueda"
+            getRowKey={(row) => row.playerId}
+          />
           <div className="update-info">
             <span>Tarjetas entregadas: {filteredByCategory.filter(e => e.status === 'DELIVERED').length}</span>
             {filteredByCategory.some(e => e.status !== 'DELIVERED') && (
-              <span style={{ marginLeft: '1rem', color: '#7f8c8d' }}>
+              <span>
                 Total inscriptos: {filteredByCategory.length}
               </span>
             )}

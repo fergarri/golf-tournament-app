@@ -75,7 +75,7 @@ const Layout = () => {
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    'flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                    'flex items-center gap-1.5 px-3 min-h-11 rounded-md text-[0.9375rem] font-medium transition-colors',
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'text-emerald-100 hover:bg-emerald-800 hover:text-white'
@@ -96,7 +96,7 @@ const Layout = () => {
                 {user.courseName}
               </span>
             )}
-            <span className="hidden sm:block xl:hidden 2xl:block text-sm text-emerald-200 truncate max-w-[180px]">
+            <span className="hidden sm:block xl:hidden 2xl:block text-[0.875rem] text-emerald-200 truncate max-w-[180px]">
               {user?.email}
             </span>
             <div className="relative" ref={userMenuRef}>
@@ -118,7 +118,7 @@ const Layout = () => {
                   <button
                     type="button"
                     role="menuitem"
-                    className="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                    className="min-h-12 w-full px-4 text-left text-base text-pencil hover:bg-mist"
                     onClick={() => {
                       setUserMenuOpen(false);
                       navigate('/perfil');
@@ -129,7 +129,7 @@ const Layout = () => {
                   <button
                     type="button"
                     role="menuitem"
-                    className="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                    className="min-h-12 w-full px-4 text-left text-base text-pencil hover:bg-mist"
                     onClick={() => {
                       setUserMenuOpen(false);
                       setPasswordModalOpen(true);

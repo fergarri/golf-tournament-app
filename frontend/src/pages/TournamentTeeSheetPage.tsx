@@ -32,8 +32,6 @@ import {
   sortPlayersByHandicap,
   unassignedPlayers,
 } from '../utils/teeSheetLayout';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
 import './TournamentTeeSheetPage.css';
 
 type PendingAction = 'confirm' | 'random' | 'hcp';
@@ -213,7 +211,7 @@ const TeeSheetCell = ({
           )}
         </div>
       ) : (
-        editable && <span className="tee-sheet-cell-placeholder">Soltar o Buscar Jugador</span>
+        editable && <span className="tee-sheet-cell-placeholder">Buscar jugador</span>
       )}
       {player && editable && (
         <button
@@ -722,10 +720,10 @@ const TournamentTeeSheetPage = () => {
       <div className="leaderboard-header">
         <div className="header-actions">
           <button type="button" onClick={() => navigate('/tournaments')} className="btn-back">
-            ← Volver a Torneos
+            Volver a Torneos
           </button>
           <button type="button" onClick={() => void load(false)} className="btn-refresh" disabled={saving}>
-            ⟳ Actualizar
+            Actualizar
           </button>
         </div>
         <div className="tournament-info">

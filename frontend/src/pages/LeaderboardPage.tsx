@@ -3,8 +3,10 @@ import { useParams } from 'react-router-dom';
 import { leaderboardService } from '../services/leaderboardService';
 import { tournamentService } from '../services/tournamentService';
 import { LeaderboardEntry, Tournament } from '../types';
-import { standardRank, computeRowspans } from '../utils/ranking';
-import './LeaderboardPage.css';
+import { standardRank } from '../utils/ranking';
+import Table, { Column } from '../components/Table';
+import Tabs from '../components/Tabs';
+import { cn } from '@/lib/utils';
 
 const LeaderboardPage: React.FC = () => {
   const { codigo } = useParams<{ codigo: string }>();
@@ -52,127 +54,63 @@ const LeaderboardPage: React.FC = () => {
     return diff > 0 ? `+${diff}` : `${diff}`;
   };
 
-  const getPositionClass = (position: number) => {
-    if (position === 1) return 'position-first';
-    if (position === 2) return 'position-second';
-    if (position === 3) return 'position-third';
-    return '';
-  };
+  if (loading && leaderboard.length === 0) return <div className="loading">Cargando leaderboard...</div>;
+  if (error) return <div className="error-message">{error}</div>;
 
-  if (loading && leaderboard.length === 0) {
-    return (
-      <div className="leaderboard-page">
-        <div className="loading">Cargando leaderboard...</div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="leaderboard-page">
-        <div className="error">{error}</div>
-      </div>
-    );
-  }
+  const columns: Column<LeaderboardEntry>[] = [
+    {
+      header: 'Pos',
+      accessor: (row) =>
+        standardRank(leaderboard, leaderboard.indexOf(row), (entry) => entry.scoreNeto ?? 9999),
+    },
+    { header: 'Jugador', accessor: 'playerName', truncate: true },
+    { header: 'Matrícula', accessor: 'matricula' },
+    { header: 'HCP', accessor: (row) => row.handicapCourse ?? '-' },
+    { header: 'Gross', accessor: 'scoreGross' },
+    { header: 'Neto', accessor: (row) => <strong>{row.scoreNeto}</strong> },
+    {
+      header: 'To Par',
+      accessor: (row) => (
+        <span
+          className={cn(
+            'font-bold',
+            row.scoreToPar < 0 ? 'text-green-800' : row.scoreToPar > 0 ? 'text-red-700' : 'text-pencil'
+          )}
+        >
+          {formatScore(row.scoreGross, row.totalPar)}
+        </span>
+      ),
+    },
+    { header: 'Club', accessor: (row) => row.clubOrigen || '-' },
+  ];
 
   return (
-    <div className="leaderboard-page">
-      <div className="leaderboard-header">
-        <h1>Leaderboard</h1>
-        {tournament && (
-          <div className="tournament-info">
-            <h2>{tournament.nombre}</h2>
-            <p className="course-name">{tournament.courseName}</p>
-          </div>
-        )}
+    <>
+      <div className="mb-6">
+        <h1 className="text-balance break-words text-3xl font-extrabold leading-tight">
+          {tournament?.nombre ?? 'Leaderboard'}
+        </h1>
+        {tournament && <p className="mt-1 text-lg text-pencil-soft">{tournament.courseName}</p>}
       </div>
 
       {tournament && tournament.categories.length > 0 && (
-        <div className="category-filter">
-          <button
-            className={selectedCategory === undefined ? 'active' : ''}
-            onClick={() => handleCategoryChange(undefined)}
-          >
-            Todas las categorías
-          </button>
-          {tournament.categories.map((category) => (
-            <button
-              key={category.id}
-              className={selectedCategory === category.id ? 'active' : ''}
-              onClick={() => handleCategoryChange(category.id)}
-            >
-              {category.nombre}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          tabs={[
+            { id: 'all', label: 'Todas las categorías' },
+            ...tournament.categories.map((category) => ({ id: String(category.id), label: category.nombre })),
+          ]}
+          activeTab={selectedCategory === undefined ? 'all' : String(selectedCategory)}
+          onTabChange={(tabId) => handleCategoryChange(tabId === 'all' ? undefined : Number(tabId))}
+        />
       )}
 
-      {leaderboard.length === 0 ? (
-        <div className="no-data">
-          <p>No hay tarjetas entregadas aún.</p>
-        </div>
-      ) : (
-        <div className="leaderboard-container">
-          <div className="table-responsive">
-            <table className="leaderboard-table">
-              <thead>
-                <tr>
-                  <th>Pos</th>
-                  <th>Jugador</th>
-                  <th>Matrícula</th>
-                  <th>HCP</th>
-                  <th>Score Gross</th>
-                  <th>Score Neto</th>
-                  <th>To Par</th>
-                  <th>Club</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(() => {
-                  const rowspans = computeRowspans(leaderboard, e => e.scoreNeto ?? 9999);
-                  return leaderboard.map((entry, index) => {
-                    const span = rowspans[index];
-                    const pos = standardRank(leaderboard, index, e => e.scoreNeto ?? 9999);
-                    return (
-                      <tr key={entry.playerId} className={getPositionClass(pos)}>
-                        {span > 0 && (
-                          <td
-                            className="position"
-                            rowSpan={span}
-                            style={{ verticalAlign: 'middle' }}
-                          >
-                            <span className="position-badge">{pos}</span>
-                          </td>
-                        )}
-                        <td className="player-name">
-                          <span className="truncated-label" title={entry.playerName}>{entry.playerName}</span>
-                        </td>
-                        <td className="matricula">{entry.matricula}</td>
-                        <td className="handicap">
-                          {entry.handicapCourse !== undefined && entry.handicapCourse !== null
-                            ? entry.handicapCourse
-                            : '-'}
-                        </td>
-                        <td className="score-gross">{entry.scoreGross}</td>
-                        <td className="score-neto">
-                          <strong>{entry.scoreNeto}</strong>
-                        </td>
-                        <td className="score-to-par">
-                          <span className={`score-badge ${entry.scoreToPar === 0 ? 'even' : entry.scoreToPar < 0 ? 'under' : 'over'}`}>
-                            {formatScore(entry.scoreGross, entry.totalPar)}
-                          </span>
-                        </td>
-                        <td className="club">{entry.clubOrigen || '-'}</td>
-                      </tr>
-                    );
-                  });
-                })()}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+      <Table
+        data={leaderboard}
+        columns={columns}
+        emptyMessage="Todavía no hay tarjetas entregadas."
+        getRowKey={(row) => row.playerId}
+      />
+    </>
   );
 };
 

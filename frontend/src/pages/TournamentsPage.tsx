@@ -14,7 +14,6 @@ import ResultsMessageModal from '../components/ResultsMessageModal';
 import ManualInscriptionModal from '../components/ManualInscriptionModal';
 import { buildResultsShareMessage } from '../utils/resultsMessage';
 import { useAuth } from '../hooks/useAuth';
-import '../components/Form.css';
 
 const TournamentsPage = () => {
   const navigate = useNavigate();

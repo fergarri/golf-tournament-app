@@ -8,9 +8,16 @@ import {
   formatNeto,
   formatScoreToPar,
 } from '../utils/publicScorecard';
-import '../pages/TournamentLeaderboardPage.css';
-import '../pages/TournamentScorecardPage.css';
-import './PublicScorecardModal.css';
+import Modal from './Modal';
+import { cn } from '@/lib/utils';
+import '../styles/scoreShape.css';
+
+const STATUS_TEXT: Record<string, string> = {
+  DS: 'Descalificado',
+  CA: 'Tarjeta cancelada',
+  INA: 'Inactivo',
+  NM: 'Tarjeta sin entregar',
+};
 
 export interface PublicScorecardOpenRequest {
   scorecardId: number;
@@ -101,12 +108,7 @@ const PublicScorecardModal = ({ request, onClose }: PublicScorecardModalProps) =
       frontNine,
       backNine,
       hasBackNine,
-      frontGross: sumGolpes(frontNine),
-      backGross: sumGolpes(backNine),
-      frontPar: sumPar(frontNine),
-      backPar: sumPar(backNine),
       totalGross,
-      totalParSum,
       neto,
       toPar,
     };
@@ -118,11 +120,7 @@ const PublicScorecardModal = ({ request, onClose }: PublicScorecardModalProps) =
       if (event.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKeyDown);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = 'unset';
-    };
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [request, onClose]);
 
   if (!request) return null;
@@ -130,148 +128,75 @@ const PublicScorecardModal = ({ request, onClose }: PublicScorecardModalProps) =
   const playerName = request.playerName || scorecard?.playerName;
   const handicapCourse = scorecard?.handicapCourse ?? request.handicapCourse;
   const handicapIndex = request.handicapIndex;
-  const statusLabel = scorecard ? getScorecardStatusLabel(scorecard.status, true) : null;
-  const toPar = layout?.toPar;
+  const statusCode = scorecard ? getScorecardStatusLabel(scorecard.status, true)?.code : undefined;
+
+  const summary = layout && [
+    { label: 'Gross', value: layout.totalGross || '-' },
+    { label: 'Neto', value: layout.neto != null ? formatNeto(layout.neto) : '-' },
+    { label: 'Al par', value: layout.toPar != null ? formatScoreToPar(layout.toPar) : '-' },
+  ];
+  const sections = !layout
+    ? []
+    : layout.hasBackNine
+      ? [
+          { title: 'Ida', holes: layout.frontNine },
+          { title: 'Vuelta', holes: layout.backNine },
+        ]
+      : [{ title: 'Hoyos', holes: layout.holes }];
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className={`modal-content scorecard-modal${layout && !layout.hasBackNine ? ' public-scorecard-nine' : ''}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <div className="public-scorecard-summary">
-            <div className="public-scorecard-summary-item">
-              <span className="public-scorecard-summary-label">Jugador</span>
-              <span className="public-scorecard-summary-value">
-                {playerName}
-                {statusLabel && (
-                  <span className="public-scorecard-status" style={{ color: statusLabel.color }}>
-                    {statusLabel.code}
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="public-scorecard-summary-item">
-              <span className="public-scorecard-summary-label">HCP Course</span>
-              <span className="public-scorecard-summary-value">
-                {handicapCourse != null ? Number(handicapCourse).toFixed(1) : '-'}
-              </span>
-            </div>
-            <div className="public-scorecard-summary-item">
-              <span className="public-scorecard-summary-label">HCP Index</span>
-              <span className="public-scorecard-summary-value">
-                {handicapIndex != null ? Number(handicapIndex).toFixed(1) : '-'}
-              </span>
-            </div>
-            <div className="public-scorecard-summary-item">
-              <span className="public-scorecard-summary-label">To Par</span>
-              <span className="public-scorecard-summary-value">
-                {toPar == null ? (
-                  '-'
-                ) : (
-                  <span className={`score-to-par ${toPar < 0 ? 'under-par' : toPar > 0 ? 'over-par' : 'even-par'}`}>
-                    {formatScoreToPar(toPar)}
-                  </span>
-                )}
-              </span>
-            </div>
-          </div>
-          <button className="modal-close" onClick={onClose} type="button" aria-label="Cerrar">
-            ×
-          </button>
-        </div>
-
-        <div className="modal-body public-scorecard-modal-body">
-          {loading && <div className="public-scorecard-placeholder">Cargando tarjeta...</div>}
-          {!loading && error && <div className="public-scorecard-placeholder error">{error}</div>}
-          {!loading && !error && layout && (
-            <div className="scorecard-table-wrapper scorecard-modal-table-inner">
-              <div className="scorecard-table-container">
-                <table className="scorecard-table public-scorecard-table">
-                  <tbody>
-                    {layout.hasBackNine ? (
-                      <>
-                        <tr className="hoyo-row">
-                          <td className="sticky-col label-cell">HOYO</td>
-                          {layout.frontNine.map((hole) => (
-                            <td key={hole.id} className="hoyo-cell">{hole.numeroHoyo}</td>
-                          ))}
-                          <td className="subtotal-cell hoyo-cell">IDA</td>
-                          {layout.backNine.map((hole) => (
-                            <td key={hole.id} className="hoyo-cell">{hole.numeroHoyo}</td>
-                          ))}
-                          <td className="subtotal-cell hoyo-cell">VTA</td>
-                          <td className="total-cell final-total-cell">GROSS</td>
-                          <td className="total-cell final-total-cell">NETO</td>
-                        </tr>
-                        <tr className="par-row">
-                          <td className="sticky-col label-cell">PAR</td>
-                          {layout.frontNine.map((hole) => (
-                            <td key={hole.id} className="par-cell">{hole.par}</td>
-                          ))}
-                          <td className="subtotal-cell par-cell">{layout.frontPar}</td>
-                          {layout.backNine.map((hole) => (
-                            <td key={hole.id} className="par-cell">{hole.par}</td>
-                          ))}
-                          <td className="subtotal-cell par-cell">{layout.backPar}</td>
-                          <td className="total-cell final-total-cell">{layout.totalParSum}</td>
-                          <td className="total-cell final-total-cell"></td>
-                        </tr>
-                        <tr className="score-row player-row">
-                          <td className="sticky-col label-cell">GOLPES</td>
-                          {layout.frontNine.map((hole) => (
-                            <td key={hole.id}>{renderGolpeValue(hole.golpesPropio, hole.par)}</td>
-                          ))}
-                          <td className="subtotal-cell score-total">{layout.frontGross || '-'}</td>
-                          {layout.backNine.map((hole) => (
-                            <td key={hole.id}>{renderGolpeValue(hole.golpesPropio, hole.par)}</td>
-                          ))}
-                          <td className="subtotal-cell score-total">{layout.backGross || '-'}</td>
-                          <td className="total-cell score-total">{layout.totalGross || '-'}</td>
-                          <td className="total-cell score-total">
-                            {layout.neto != null ? formatNeto(layout.neto) : '-'}
-                          </td>
-                        </tr>
-                      </>
-                    ) : (
-                      <>
-                        <tr className="hoyo-row">
-                          <td className="sticky-col label-cell">HOYO</td>
-                          {layout.holes.map((hole) => (
-                            <td key={hole.id} className="hoyo-cell">{hole.numeroHoyo}</td>
-                          ))}
-                          <td className="total-cell final-total-cell">GROSS</td>
-                          <td className="total-cell final-total-cell">NETO</td>
-                        </tr>
-                        <tr className="par-row">
-                          <td className="sticky-col label-cell">PAR</td>
-                          {layout.holes.map((hole) => (
-                            <td key={hole.id} className="par-cell">{hole.par}</td>
-                          ))}
-                          <td className="total-cell final-total-cell">{layout.totalParSum}</td>
-                          <td className="total-cell final-total-cell"></td>
-                        </tr>
-                        <tr className="score-row player-row">
-                          <td className="sticky-col label-cell">GOLPES</td>
-                          {layout.holes.map((hole) => (
-                            <td key={hole.id}>{renderGolpeValue(hole.golpesPropio, hole.par)}</td>
-                          ))}
-                          <td className="total-cell score-total">{layout.totalGross || '-'}</td>
-                          <td className="total-cell score-total">
-                            {layout.neto != null ? formatNeto(layout.neto) : '-'}
-                          </td>
-                        </tr>
-                      </>
-                    )}
-                  </tbody>
-                </table>
+    <Modal isOpen onClose={onClose} title={playerName || 'Tarjeta'} size="medium">
+      <p className="-mt-2 mb-4 text-base text-pencil-soft">
+        HCP Index {handicapIndex != null ? Number(handicapIndex).toFixed(1) : '-'}, HCP Course{' '}
+        {handicapCourse != null ? Number(handicapCourse).toFixed(1) : '-'}
+        {statusCode && <strong className="block text-pencil">{STATUS_TEXT[statusCode] ?? statusCode}</strong>}
+      </p>
+      {loading && <p className="py-8 text-lg">Cargando tarjeta...</p>}
+      {!loading && error && <p role="alert" className="error-message">{error}</p>}
+      {!loading && !error && summary && (
+        <>
+          <dl className="mb-4 grid grid-cols-3 rounded-md bg-mist py-3 text-center">
+            {summary.map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-base text-pencil-soft">{label}</dt>
+                <dd className="text-2xl font-extrabold leading-tight tabular-nums">{value}</dd>
               </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+            ))}
+          </dl>
+          {/* Ida y vuelta lado a lado: los 18 hoyos entran en la pantalla del celular */}
+          <div className={cn('grid gap-3', sections.length > 1 && 'grid-cols-2')}>
+            {sections.map(({ title, holes }) => (
+              <table key={title} className="w-full border-collapse text-center text-base tabular-nums">
+                <caption className="pb-1 text-left text-lg font-extrabold">{title}</caption>
+                <thead>
+                  <tr className="border-b-2 border-pencil text-pencil-soft [&_th]:pb-1 [&_th]:font-normal">
+                    <th scope="col">Hoyo</th>
+                    <th scope="col">Par</th>
+                    <th scope="col">Golpes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {holes.map((hole) => (
+                    <tr key={hole.id} className="border-b border-line">
+                      <th scope="row" className="bg-mist font-bold">{hole.numeroHoyo}</th>
+                      <td className="text-pencil-soft">{hole.par}</td>
+                      <td className="h-11 text-lg font-bold">{renderGolpeValue(hole.golpesPropio, hole.par)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="[&_:is(td,th)]:pt-2 [&_:is(td,th)]:font-bold">
+                    <th scope="row">Total</th>
+                    <td>{sumPar(holes)}</td>
+                    <td className="text-xl">{sumGolpes(holes) || '-'}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            ))}
+          </div>
+        </>
+      )}
+    </Modal>
   );
 };
 
@@ -289,7 +214,8 @@ export const PublicPlayerName = ({ name, status, scorecardId, onOpen }: PublicPl
   return (
     <button
       type="button"
-      className="player-name-link"
+      title="Ver tarjeta"
+      className="rounded-sm text-left font-bold text-fairway underline decoration-line decoration-2 underline-offset-4 hover:decoration-fairway focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={(e) => {
         e.stopPropagation();
         onOpen();

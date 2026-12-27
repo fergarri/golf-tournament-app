@@ -1,20 +1,20 @@
 /* ===== Formas de golpe respecto al par (Eagle/Birdie/Bogey/Doble bogey) ===== */
-/* Compartido entre TournamentScorecardPage, PublicScorecardModal y los modales
-   de edición de tarjeta en los leaderboards (Tournament y Frutales). */
+/* Compartido entre las tarjetas de los jugadores, la tarjeta pública y la
+   edición de tarjetas en los leaderboards. */
 
 /* Colores de la forma: se definen vía variable CSS para reutilizar la misma
    geometría (círculo/recuadro, simple/doble) con distintos colores según el
    contexto (semántico verde/rojo o neutro gris). */
 .score-shape-under-color {
-  --score-shape-color: #27ae60;
+  --score-shape-color: #1a6b45;
 }
 
 .score-shape-over-color {
-  --score-shape-color: #e74c3c;
+  --score-shape-color: #b42318;
 }
 
 .score-shape-neutral-color {
-  --score-shape-color: #5a6b7a;
+  --score-shape-color: #465a4f;
 }
 
 /* Círculo simple (Birdie) */

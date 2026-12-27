@@ -7,8 +7,21 @@ import Table from '../components/Table';
 import PublicScorecardModal, { PublicPlayerName, PublicScorecardOpenRequest } from '../components/PublicScorecardModal';
 import { formatDateSafe } from '../utils/dateUtils';
 import { getScorecardStatusLabel } from '../utils/scorecardStatusLabel';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
+import SearchField from '../components/SearchField';
+import { cn } from '@/lib/utils';
+
+const FRUTALES_POINTS = [
+  { label: '1er puesto', points: 12 },
+  { label: '2do puesto', points: 10 },
+  { label: '3er puesto', points: 8 },
+  { label: '4to puesto', points: 6 },
+  { label: '5to puesto', points: 4 },
+  { label: '6to puesto', points: 2 },
+  { label: 'Participación', points: 1 },
+  { label: 'Cada birdie', points: 1 },
+  { label: 'Cada águila', points: 5 },
+  { label: 'Hoyo en 1', points: 10 },
+];
 
 const PublicFrutalesLeaderboardPage = () => {
   const { codigo } = useParams<{ codigo: string }>();
@@ -35,17 +48,10 @@ const PublicFrutalesLeaderboardPage = () => {
       setFrutalesScores(scores);
       setError('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error loading leaderboard');
+      setError(err.response?.data?.message || 'No se pudo cargar el leaderboard');
     } finally {
       setLoading(false);
     }
-  };
-
-  const getPositionClass = (position: number) => {
-    if (position === 1) return 'position-first';
-    if (position === 2) return 'position-second';
-    if (position === 3) return 'position-third';
-    return '';
   };
 
   const filteredScores = searchQuery
@@ -83,8 +89,8 @@ const PublicFrutalesLeaderboardPage = () => {
       header: 'Pos',
       accessor: (row: FrutalesScore) => {
         const label = getScorecardStatusLabel(row.status);
-        if (label) return <span style={{ color: label.color, fontWeight: 'bold' }}>{label.code}</span>;
-        if (row.position) return <span className={`position ${getPositionClass(row.position)}`}>{row.position}</span>;
+        if (label) return <span className="text-base font-bold text-pencil-soft">{label.code}</span>;
+        if (row.position) return <span className={cn('inline-flex size-10 items-center justify-center rounded-md text-xl font-extrabold', row.position === 1 ? 'bg-tee' : 'bg-mist')}>{row.position}</span>;
         return <span>-</span>;
       },
       width: '70px',
@@ -152,7 +158,7 @@ const PublicFrutalesLeaderboardPage = () => {
     {
       header: 'Puntos',
       accessor: (row: FrutalesScore) => (
-        <strong style={{ color: '#2980b9' }}>
+        <strong className="text-lg">
           {row.totalPoints}
           {daPlayerIds.has(row.playerId) ? ' (DA)' : ''}
         </strong>
@@ -168,8 +174,8 @@ const PublicFrutalesLeaderboardPage = () => {
       <div className="leaderboard-header">
         <div className="tournament-info">
           <h1>{tournament?.nombre}</h1>
-          {tournament?.doublePoints && <span className="final-badge" style={{ backgroundColor: '#8e44ad' }}>FECHA DOBLE</span>}
-          {tournament?.estado === 'FINALIZED' && <span className="final-badge">RESULTADOS FINALES FRUTALES FECHA {formatDateSafe(tournament.fechaInicio)}</span>}
+          {tournament?.doublePoints && <span className="final-badge">Fecha doble</span>}
+          {tournament?.estado === 'FINALIZED' && <span className="final-badge">Resultados finales, fecha {formatDateSafe(tournament.fechaInicio)}</span>}
           <div className="tournament-details">
             <span className="detail-item">
               <strong>Campo:</strong> {tournament?.courseName}
@@ -187,35 +193,13 @@ const PublicFrutalesLeaderboardPage = () => {
         </div>
       </div>
 
-      <div className="search-container" style={{ marginBottom: '1.5rem' }}>
-        <div className="search-input-wrapper" style={{ width: '50%' }}>
-          <input
-            type="text"
-            placeholder="Buscar jugadores por nombre o matrícula"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-            style={{
-              width: '100%',
-              padding: '0.75rem 2rem 0.75rem 1rem',
-              fontSize: '1rem',
-              border: '1px solid #e0e0e0',
-              borderRadius: '4px',
-              transition: 'border-color 0.3s',
-            }}
-            onFocus={(e) => e.target.style.borderColor = '#3498db'}
-            onBlur={(e) => e.target.style.borderColor = '#e0e0e0'}
-          />
-          {searchQuery && (
-            <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-          )}
-        </div>
-        {searchQuery && (
-          <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: '#7f8c8d' }}>
-            Mostrando {filteredScores.length} de {frutalesScores.length} jugadores
-          </p>
-        )}
-      </div>
+      <SearchField
+        className="mb-5"
+        label="Buscar jugadores por nombre o matrícula"
+        value={searchQuery}
+        onChange={setSearchQuery}
+        summary={`Mostrando ${filteredScores.length} de ${frutalesScores.length} jugadores.`}
+      />
 
       {error && <div className="error-message">{error}</div>}
 
@@ -226,58 +210,47 @@ const PublicFrutalesLeaderboardPage = () => {
         </div>
       ) : (
         <>
-          <div className="leaderboard-container">
-            <Table
-              data={filteredScores}
-              columns={columns}
-              emptyMessage="No hay jugadores que coincidan con la búsqueda"
-              getRowKey={(row) => row.playerId}
-            />
-          </div>
+          <Table
+            data={filteredScores}
+            columns={columns}
+            emptyMessage="No hay jugadores que coincidan con la búsqueda"
+            getRowKey={(row) => row.playerId}
+          />
           <div className="update-info">
             <span className="live-indicator"></span>
-            <span style={{ marginLeft: '20px' }}>
+            <span>
               Cantidad de jugadores de la fecha: {frutalesScores.length}
             </span>
           </div>
 
-          <div
-            style={{
-              marginTop: '1.25rem',
-              backgroundColor: '#fff',
-              border: '1px solid #e5e7eb',
-              borderRadius: '6px',
-              padding: '1rem 1.25rem',
-              lineHeight: 1.45,
-              color: '#2c3e50',
-            }}
-          >
-            <p style={{ margin: '0 0 0.4rem 0', fontWeight: 700 }}>
-              LOS JUGADORES QUE OBTENGAN EL 1ER PUESTO DE UNA FECHA, CON RESULTADO NETO BAJO PAR DE CANCHA
-              PARA 9 HOYOS, SE LES DESCONTARA DE SU HCP COURSE LA DIFERENCIA DE GOLPES BAJO EL PAR EN SU
-              SIGUIENTE PARTICIPACION.
+          <section className="mt-4 max-w-3xl space-y-4 text-base text-pencil">
+            <h2 className="text-xl font-bold">Cómo se suman los puntos</h2>
+            <dl className="flex flex-wrap gap-2 tabular-nums">
+              {FRUTALES_POINTS.map(({ label, points }) => (
+                <div key={label} className="flex gap-1.5 rounded-sm bg-mist px-2.5 py-1">
+                  <dt>{label}</dt>
+                  <dd className="font-bold">{points}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>
+              A los jugadores que obtengan el 1er puesto de una fecha con resultado neto bajo par de cancha para
+              9 hoyos se les descontará de su HCP Course, en su siguiente participación, la diferencia de golpes
+              bajo el par.
             </p>
-
-            <p style={{ margin: '0 0 0 0', fontWeight: 700 }}>
-              Metodo de puntuación:
-            </p>
-            <p style={{ margin: '0 0 0 0', fontWeight: 700 }}>1er puesto 12 pts, 2do puesto 10 pts, 3er puesto 8 pts, 4to puesto 6 pts, 5to puesto 4 pts y 6to puesto 2 pts.</p>
-            <p style={{ margin: '0 0 0.7rem 0', fontWeight: 700 }}>También 1 punto por participación, 1 punto por cada birdie, 5 puntos por cada águila y 10 puntos por hoyo en 1.</p>
-
-            <div
-              style={{
-                border: '2px solid #7f8c8d',
-                borderRadius: '4px',
-                padding: '0.5rem 0.75rem',
-                maxWidth: '360px',
-                fontWeight: 700,
-              }}
-            >
-              <div><span style={{ color: '#2980b9' }}>DA</span> =DESEMPATE AUTOMATICO</div>
-              <div><span style={{ color: '#f39c12' }}>NM</span> = NO MARCO</div>
-              <div><span style={{ color: '#e74c3c' }}>DS</span> =DESCALIFICADO</div>
-            </div>
-          </div>
+            <dl className="space-y-1">
+              {[
+                ['DA', 'Desempate automático'],
+                ['NM', 'No marcó'],
+                ['DS', 'Descalificado'],
+              ].map(([code, meaning]) => (
+                <div key={code} className="flex gap-2">
+                  <dt className="w-8 font-bold">{code}</dt>
+                  <dd>{meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </>
       )}
 

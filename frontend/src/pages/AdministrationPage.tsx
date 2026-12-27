@@ -7,9 +7,10 @@ import { useAuth } from '../hooks/useAuth';
 import { TournamentAdmin, Player, Course } from '../types';
 import Table, { TableAction } from '../components/Table';
 import Modal from '../components/Modal';
+import { Badge } from '../components/ui/badge';
 import { formatDateSafe } from '../utils/dateUtils';
 import { formatCurrency, parseCurrency } from '../utils/currencyUtils';
-import '../components/Form.css';
+import SearchField from '../components/SearchField';
 
 const AdministrationPage = () => {
   const navigate = useNavigate();
@@ -278,24 +279,14 @@ const AdministrationPage = () => {
       truncate: true,
     },
     { header: 'Tipo', accessor: (row: TournamentAdmin) => (
-      <span style={{
-        display: 'inline-block',
-        padding: '0.15rem 0.55rem',
-        borderRadius: '999px',
-        fontSize: '0.8rem',
-        fontWeight: 600,
-        background: row.tipo === 'FRUTALES' ? '#e8f5e9' : '#e3f2fd',
-        color: row.tipo === 'FRUTALES' ? '#2e7d32' : '#1565c0',
-      }}>
-        {row.tipo}
-      </span>
+      <Badge variant="outline">{row.tipo === 'FRUTALES' ? 'Frutales' : 'Clásico'}</Badge>
     )},
     { header: 'Fecha', accessor: (row: TournamentAdmin) => formatDateSafe(row.fecha) },
     ...(isSuperAdmin ? [{ header: 'Club', accessor: (row: TournamentAdmin) => row.courseName }] : []),
     { header: 'Jugadores', accessor: (row: TournamentAdmin) => row.currentInscriptos },
     { header: 'Valor Inscripción', accessor: (row: TournamentAdmin) => `$${formatCurrency(row.valorInscripcion)}` },
     { header: 'T. Recaudado', accessor: (row: TournamentAdmin) => (
-      <span style={{ color: '#4CAF50', fontWeight: 'bold' }}>${formatCurrency(row.totalRecaudado)}</span>
+      <span className="font-bold">${formatCurrency(row.totalRecaudado)}</span>
     )},
     { header: 'Cuotas', accessor: 'cantidadCuotas' as keyof TournamentAdmin },
     {
@@ -374,7 +365,7 @@ const AdministrationPage = () => {
         title={editingAdmin ? 'Editar Torneo' : 'Crear Torneo'}
         size="medium"
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button
               type="button"
               onClick={() => setShowModal(false)}
@@ -416,13 +407,12 @@ const AdministrationPage = () => {
                 onChange={(e) => setFormData({ ...formData, tipo: e.target.value })}
                 required
                 disabled={!!editingAdmin}
-                style={{ opacity: editingAdmin ? 0.6 : 1 }}
               >
                 <option value="FRUTALES">Frutales</option>
                 <option value="CLASICO">Clásico</option>
               </select>
               {editingAdmin && (
-                <small style={{ color: '#7f8c8d', marginTop: '0.25rem', display: 'block' }}>
+                <small>
                   El tipo no puede modificarse una vez creado el torneo.
                 </small>
               )}
@@ -469,7 +459,7 @@ const AdministrationPage = () => {
             </div>
           )}
           {isSuperAdmin && editingAdmin && (
-            <p style={{ color: '#7f8c8d', fontSize: '0.85rem', margin: 0 }}>
+            <p className="text-pencil-soft">
               Club: <strong>{editingAdmin.courseName}</strong> (no puede modificarse una vez creado el torneo)
             </p>
           )}
@@ -487,7 +477,7 @@ const AdministrationPage = () => {
         size="large"
         footer={
           !loadingPlayers ? (
-            <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+            <div className="form-actions">
               <button
                 type="button"
                 onClick={() => { setShowInscriptionModal(false); setSelectedAdmin(null); }}
@@ -514,21 +504,12 @@ const AdministrationPage = () => {
           ) : (
             <>
               <div className="inscription-header">
-                <div className="search-box">
-                  <div className="search-input-wrapper" style={{ width: '100%' }}>
-                    <input
-                      type="text"
-                      placeholder="Buscar jugadores por nombre o matrícula..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="search-input"
-                      style={{ paddingRight: '2rem' }}
-                    />
-                    {searchQuery && (
-                      <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-                    )}
-                  </div>
-                </div>
+                <SearchField
+                  className="md:max-w-none"
+                  label="Buscar jugadores por nombre o matrícula"
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                />
                 <div className="inscription-stats">
                   <p><strong>Jugadores disponibles:</strong> {availablePlayers.length}</p>
                   <p><strong>Seleccionados:</strong> {selectedPlayers.size}</p>
@@ -592,7 +573,7 @@ const AdministrationPage = () => {
         title="Exportar Inscriptos a Torneos"
         size="medium"
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button
               type="button"
               className="btn btn-cancel"
@@ -615,12 +596,12 @@ const AdministrationPage = () => {
           </div>
         }
       >
-        <p style={{ margin: 0, lineHeight: 1.5 }}>
-          Si confirma, se importaran todos los jugadores incriptos a la Administracion de Torneos
-          a todos los torneos pendientes relacionados a esta Administracion.
+        <p>
+          Si confirmás, se van a importar todos los jugadores inscriptos en esta Administración a todos los
+          torneos pendientes relacionados.
         </p>
         {importTargetAdmin && (
-          <p style={{ marginTop: '0.75rem', color: '#2c3e50' }}>
+          <p className="mt-3">
             <strong>Torneo administrativo:</strong> {importTargetAdmin.nombre}
           </p>
         )}

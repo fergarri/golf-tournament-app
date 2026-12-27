@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { accountService } from '../services/accountService';
 import { courseService } from '../services/courseService';
 import { AccountImportResult, AccountPlayer, Course, MembershipPayment } from '../types';
@@ -8,8 +8,11 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { DebtAccountIcon, PaidAccountIcon } from '../components/AccountStatusIcons';
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, Loader2, Search, Upload, X } from 'lucide-react';
-import '../components/Form.css';
+import { ChevronLeft, ChevronRight, Copy, Loader2 } from 'lucide-react';
+import SearchField from '../components/SearchField';
+import ActionMenu from '../components/ActionMenu';
+import { Select } from '../components/ui/select';
+import { cn } from '@/lib/utils';
 
 const MIN_YEAR = 1990;
 const MAX_YEAR = 2080;
@@ -45,13 +48,12 @@ const AccountsPage = () => {
   const [savingPayment, setSavingPayment] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'edit' | 'cancel' | null>(null);
 
-  const [updateMenuOpen, setUpdateMenuOpen] = useState(false);
-  const updateMenuRef = useRef<HTMLDivElement>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [importResult, setImportResult] = useState<AccountImportResult | null>(null);
   const [sheetError, setSheetError] = useState('');
+  const [openPlayerId, setOpenPlayerId] = useState<number | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const publicAccountUrl = `${window.location.origin}/estado-de-cuenta`;
 
@@ -63,17 +65,6 @@ const AccountsPage = () => {
       .then(setCourses)
       .catch((err: any) => setError(err.response?.data?.message || 'Error cargando clubes'));
   }, [isSuperAdmin]);
-
-  useEffect(() => {
-    if (!updateMenuOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (updateMenuRef.current && !updateMenuRef.current.contains(event.target as Node)) {
-        setUpdateMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [updateMenuOpen]);
 
   const loadStatement = async (nextYear = year, nextCourseId = selectedCourseId) => {
     if (isSuperAdmin && !nextCourseId) {
@@ -230,7 +221,6 @@ const AccountsPage = () => {
   };
 
   const handleAutomaticUpdate = async () => {
-    setUpdateMenuOpen(false);
     if (isSuperAdmin && !selectedCourseId) {
       setSheetError('Debe seleccionar un club');
       return;
@@ -255,12 +245,37 @@ const AccountsPage = () => {
     setImportResult(null);
   };
 
+  const renderPaymentCell = (player: AccountPlayer, month: number, showMonth = false) => {
+    const payment = paymentsByCell.get(paymentKey(player.id, month));
+    return (
+      <button
+        key={month}
+        type="button"
+        className={cn(
+          'mx-auto flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-md hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          showMonth && 'border border-line py-2'
+        )}
+        onClick={() => openPaymentModal(player, month)}
+        title={payment ? `Pago ${formatAmount(payment.amount)}` : 'Cuota impaga'}
+        aria-label={`Cuota ${month} de ${player.apellido}: ${payment ? `paga, ${formatAmount(payment.amount)}` : 'impaga'}`}
+      >
+        {showMonth && <span className="text-base font-semibold">Cuota {month}</span>}
+        {payment ? <PaidAccountIcon className="size-7" /> : <DebtAccountIcon className="size-7" />}
+        {payment ? (
+          <span className="text-xs font-semibold tabular-nums">{formatAmount(payment.amount)}</span>
+        ) : (
+          showMonth && <span className="text-xs text-red-700">Impaga</span>
+        )}
+      </button>
+    );
+  };
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Estados de cuenta</h1>
-          <p className="text-slate-500 text-sm mt-0.5">{players.length} socios</p>
+          <h1 className="text-3xl font-extrabold leading-tight text-pencil">Estados de cuenta</h1>
+          <p className="text-pencil-soft text-sm mt-0.5">{players.length} socios</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <a
               href={publicAccountUrl}
@@ -289,47 +304,23 @@ const AccountsPage = () => {
             </Button>
           </div>
         </div>
-        <div className="relative" ref={updateMenuRef}>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setUpdateMenuOpen((open) => !open)}
-            disabled={isProcessing || (isSuperAdmin && !selectedCourseId)}
-          >
-            <Upload className="h-4 w-4" />
-            {isProcessing ? 'Actualizando...' : 'Actualizar'}
-            <ChevronDown className="h-4 w-4" />
-          </Button>
-          {updateMenuOpen && (
-            <div className="absolute right-0 z-20 mt-1 min-w-[160px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-              <button
-                type="button"
-                className="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
-                onClick={() => {
-                  setUpdateMenuOpen(false);
-                  setShowImportModal(true);
-                }}
-              >
-                Manual
-              </button>
-              <button
-                type="button"
-                className="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
-                onClick={handleAutomaticUpdate}
-              >
-                Automática
-              </button>
-            </div>
-          )}
-        </div>
+        <ActionMenu
+          label={isProcessing ? 'Actualizando...' : 'Actualizar'}
+          disabled={isProcessing || (isSuperAdmin && !selectedCourseId)}
+          items={[
+            { label: 'Manual', onClick: () => setShowImportModal(true) },
+            { label: 'Automática', onClick: handleAutomaticUpdate },
+          ]}
+        />
       </div>
 
       {error && <div className="error-message">{error}</div>}
 
-      <div className="mb-5 flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="mb-5 flex flex-col lg:flex-row lg:items-end gap-3">
         {isSuperAdmin && (
-          <select
-            className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm"
+          <Select
+            aria-label="Club"
+            className="lg:w-72"
             value={courseId ?? ''}
             onChange={(e) => setCourseId(e.target.value ? Number(e.target.value) : null)}
           >
@@ -339,27 +330,13 @@ const AccountsPage = () => {
               .map((course) => (
                 <option key={course.id} value={course.id}>{course.nombre}</option>
               ))}
-          </select>
+          </Select>
         )}
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            type="text"
-            placeholder="Buscar por matrícula, nombre o apellido…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 pr-8"
-          />
-          {searchQuery && (
-            <button
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              onClick={() => setSearchQuery('')}
-              type="button"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <SearchField
+          label="Buscar por matrícula, nombre o apellido"
+          value={searchQuery}
+          onChange={setSearchQuery}
+        />
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -395,12 +372,46 @@ const AccountsPage = () => {
       </div>
 
       {isSuperAdmin && !selectedCourseId ? (
-        <p className="text-sm text-slate-500">Seleccioná un club para ver los estados de cuenta.</p>
+        <p className="text-sm text-pencil-soft">Seleccioná un club para ver los estados de cuenta.</p>
       ) : loading ? (
         <div className="loading">Cargando estados de cuenta...</div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="min-w-full text-sm">
+        <>
+        {/* En celular, el socio muestra cuántas pagó y al tocarlo se abren sus meses */}
+        <ul className="divide-y divide-line rounded-md border border-line bg-white xl:hidden">
+          {filteredPlayers.length === 0 && <li className="p-4 text-lg text-pencil-soft">No hay socios para mostrar</li>}
+          {filteredPlayers.map((player) => {
+            const isOpen = openPlayerId === player.id;
+            const paidCount = MONTHS.filter((month) => paymentsByCell.has(paymentKey(player.id, month))).length;
+            return (
+              <li key={player.id}>
+                <button
+                  type="button"
+                  className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenPlayerId(isOpen ? null : player.id)}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-lg font-bold leading-snug">
+                      {player.apellido}, {player.nombre}
+                    </span>
+                    <span className="text-base text-pencil-soft">
+                      Matrícula {player.matricula}, {paidCount} de {MONTHS.length} pagas
+                    </span>
+                  </span>
+                  <ChevronRight className={cn('size-5 shrink-0 transition-transform', isOpen && 'rotate-90')} aria-hidden="true" />
+                </button>
+                {isOpen && (
+                  <div className="grid grid-cols-3 gap-2 px-4 pb-4 sm:grid-cols-6">
+                    {MONTHS.map((month) => renderPaymentCell(player, month, true))}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-md border border-line bg-white xl:block">
+          <table className="min-w-full text-base tabular-nums">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
                 <th className="px-3 py-2 text-left font-semibold">Matrícula</th>
@@ -413,47 +424,27 @@ const AccountsPage = () => {
             <tbody>
               {filteredPlayers.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={14} className="px-3 py-8 text-center text-pencil-soft">
                     No hay socios para mostrar
                   </td>
                 </tr>
               ) : (
                 filteredPlayers.map((player) => (
                   <tr key={player.id} className="border-t border-slate-100">
-                    <td className="px-3 py-2 font-mono text-xs">{player.matricula}</td>
+                    <td className="px-3 py-2 text-xs">{player.matricula}</td>
                     <td className="px-3 py-2 font-medium text-slate-800 whitespace-nowrap">
                       {player.apellido}, {player.nombre}
                     </td>
-                    {MONTHS.map((month) => {
-                      const payment = paymentsByCell.get(paymentKey(player.id, month));
-                      return (
-                        <td key={month} className="px-1 py-1 text-center">
-                          <button
-                            type="button"
-                            className="mx-auto flex min-h-[44px] w-full flex-col items-center justify-center gap-0.5 rounded-md hover:bg-slate-50"
-                            onClick={() => openPaymentModal(player, month)}
-                            title={payment ? `Pago ${formatAmount(payment.amount)}` : 'Cuota impaga'}
-                          >
-                            {payment ? (
-                              <>
-                                <PaidAccountIcon className="h-6 w-6" />
-                                <span className="text-[10px] font-semibold text-emerald-700">
-                                  {formatAmount(payment.amount)}
-                                </span>
-                              </>
-                            ) : (
-                              <DebtAccountIcon className="h-6 w-6" />
-                            )}
-                          </button>
-                        </td>
-                      );
-                    })}
+                    {MONTHS.map((month) => (
+                      <td key={month} className="px-1 py-1 text-center">{renderPaymentCell(player, month)}</td>
+                    ))}
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <Modal
@@ -496,7 +487,7 @@ const AccountsPage = () => {
         {paymentModal && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">
-              {paymentModal.player.apellido}, {paymentModal.player.nombre} · Cuota {paymentModal.month}/{year}
+              {paymentModal.player.apellido}, {paymentModal.player.nombre}, cuota {paymentModal.month}/{year}
             </p>
             <div className="form-group">
               <label>Importe *</label>
@@ -586,13 +577,13 @@ const AccountsPage = () => {
                 accept=".xlsx"
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                 disabled={isProcessing}
-                className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer cursor-pointer"
+                className="block w-full text-sm text-pencil-soft file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer cursor-pointer"
               />
             </div>
             {isProcessing && (
               <div className="flex flex-col items-center gap-2 py-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-sm text-slate-500">Procesando archivo…</p>
+                <p className="text-sm text-pencil-soft">Procesando archivo…</p>
               </div>
             )}
           </div>
@@ -602,10 +593,10 @@ const AccountsPage = () => {
               Pagos marcados ({importResult.pagosMarcados.length})
             </p>
             {importResult.pagosMarcados.length === 0 ? (
-              <p className="text-sm text-slate-500">No se marcaron cuotas nuevas.</p>
+              <p className="text-sm text-pencil-soft">No se marcaron cuotas nuevas.</p>
             ) : (
-              <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200">
-                <table className="w-full text-xs">
+              <div className="max-h-64 overflow-y-auto rounded-md border border-slate-200">
+                <table className="w-full text-base">
                   <thead className="bg-slate-50">
                     <tr>
                       <th className="px-3 py-2 text-left">Socio</th>

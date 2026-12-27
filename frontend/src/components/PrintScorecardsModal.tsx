@@ -4,8 +4,7 @@ import { playerService } from '../services/playerService';
 import { inscriptionService } from '../services/inscriptionService';
 import { scorecardService } from '../services/scorecardService';
 import Modal from './Modal';
-import './ManualInscriptionModal.css';
-import './PrintScorecardsModal.css';
+import SearchField from './SearchField';
 
 interface PrintScorecardsModalProps {
   isOpen: boolean;
@@ -130,7 +129,7 @@ const PrintScorecardsModal = ({ isOpen, onClose, tournament }: PrintScorecardsMo
       size="large"
       footer={
         !loading && (
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button type="button" onClick={onClose} className="btn btn-cancel" disabled={printing}>
               Cancelar
             </button>
@@ -173,21 +172,12 @@ const PrintScorecardsModal = ({ isOpen, onClose, tournament }: PrintScorecardsMo
             </div>
 
             <div className="inscription-header">
-              <div className="search-box">
-                <div className="search-input-wrapper" style={{ width: '100%' }}>
-                  <input
-                    type="text"
-                    placeholder="Buscar por nombre, matrícula o club..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="search-input"
-                    style={{ paddingRight: '2rem' }}
-                  />
-                  {searchQuery && (
-                    <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-                  )}
-                </div>
-              </div>
+              <SearchField
+                className="md:max-w-none"
+                label="Buscar por nombre, matrícula o club"
+                value={searchQuery}
+                onChange={setSearchQuery}
+              />
               <div className="inscription-stats">
                 <p><strong>Jugadores:</strong> {sourcePlayers.length}</p>
                 <p><strong>Seleccionados:</strong> {selectedPlayers.size}</p>

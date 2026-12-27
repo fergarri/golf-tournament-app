@@ -7,7 +7,6 @@ import Modal from '../components/Modal';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import { formatDateSafe } from '../utils/dateUtils';
 import { useAuth } from '../hooks/useAuth';
-import '../components/Form.css';
 
 const ROLES_WITH_CLUB = ['USER', 'ADMIN_CLUB'];
 
@@ -230,7 +229,7 @@ const UsersPage = () => {
         onClose={() => setShowCreateModal(false)}
         title="Crear Nuevo Usuario"
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-cancel">
               Cancelar
             </button>
@@ -259,7 +258,7 @@ const UsersPage = () => {
             />
           </div>
           <div className="form-group">
-            <label>Password *</label>
+            <label>Contraseña *</label>
             <input
               type="password"
               value={createData.password}
@@ -288,7 +287,7 @@ const UsersPage = () => {
                 <option key={role} value={role}>{role}</option>
               ))}
             </select>
-            <small style={{ color: '#7f8c8d', marginTop: '0.25rem', display: 'block' }}>
+            <small>
               ADMIN es superadmin (ve todos los clubes). ADMIN_CLUB además de administrar su club puede crear usuarios (USER/ADMIN_CLUB) para el mismo. USER es admin básico de un club específico.
             </small>
           </div>
@@ -320,7 +319,7 @@ const UsersPage = () => {
         onClose={() => setShowEditModal(false)}
         title="Editar Usuario"
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button type="button" onClick={() => setShowEditModal(false)} className="btn btn-cancel">
               Cancelar
             </button>

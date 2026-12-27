@@ -8,16 +8,18 @@ import { Tournament, FrutalesScore, Scorecard, LeaderboardEntry, InscriptionResp
 import Table, { TableAction } from '../components/Table';
 import { formatDateSafe } from '../utils/dateUtils';
 import { getScorecardStatusLabel } from '../utils/scorecardStatusLabel';
-import { getScoreShapeClassName, getScoreShapeKind } from '../utils/scoreShape';
 import { buildResultsShareMessage } from '../utils/resultsMessage';
 import ResultsMessageModal from '../components/ResultsMessageModal';
 import PrintScorecardsModal from '../components/PrintScorecardsModal';
 import Modal from '../components/Modal';
 import HeaderActionDropdown, { HeaderActionItem } from '../components/HeaderActionDropdown';
 import PublicScorecardModal, { PublicPlayerName, PublicScorecardOpenRequest } from '../components/PublicScorecardModal';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
 import '../styles/scoreShape.css';
+import SearchField from '../components/SearchField';
+import { cn } from '@/lib/utils';
+import CheckboxField from '../components/CheckboxField';
+import EditScorecardModal from '../components/EditScorecardModal';
+import ModalActions from '../components/ModalActions';
 
 const FrutalesLeaderboardPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -33,6 +35,7 @@ const FrutalesLeaderboardPage = () => {
   const [showCalculateModal, setShowCalculateModal] = useState(false);
   const [recalculateHandicap, setRecalculateHandicap] = useState(false);
   const [error, setError] = useState('');
+  const [scorecardError, setScorecardError] = useState('');
   const [editingScorecardId, setEditingScorecardId] = useState<number | null>(null);
   const [editingScorecard, setEditingScorecard] = useState<Scorecard | null>(null);
   const [scorecardRequest, setScorecardRequest] = useState<PublicScorecardOpenRequest | null>(null);
@@ -142,7 +145,7 @@ const FrutalesLeaderboardPage = () => {
       setFrutalesScores(mergeScoresWithInscriptions(scores, entries, inscriptions));
       setError('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error loading leaderboard');
+      setError(err.response?.data?.message || 'No se pudo cargar el leaderboard');
     } finally {
       setLoading(false);
     }
@@ -246,13 +249,6 @@ const FrutalesLeaderboardPage = () => {
     }
   };
 
-  const getPositionClass = (position: number) => {
-    if (position === 1) return 'position-first';
-    if (position === 2) return 'position-second';
-    if (position === 3) return 'position-third';
-    return '';
-  };
-
   const handleEditScorecard = async (row: FrutalesScore) => {
     if (!id) return;
     const tournamentId = parseInt(id, 10);
@@ -273,12 +269,14 @@ const FrutalesLeaderboardPage = () => {
   };
 
   const handleCloseModal = () => {
+    setScorecardError('');
     setEditingScorecardId(null);
     setEditingScorecard(null);
   };
 
-  const handleScoreChange = (holeScoreId: number, newScore: number) => {
+  const handleScoreChange = (holeScoreId: number, value: string) => {
     if (!editingScorecard) return;
+    const newScore = parseInt(value);
     setEditingScorecard({
       ...editingScorecard,
       holeScores: editingScorecard.holeScores.map(hs =>
@@ -309,7 +307,7 @@ const FrutalesLeaderboardPage = () => {
       handleCloseModal();
     } catch (err: any) {
       console.error('Error saving scorecard:', err);
-      setError(err.response?.data?.message || 'Error al guardar los cambios');
+      setScorecardError(err.response?.data?.message || 'Error al guardar los cambios');
     } finally {
       setSavingScorecard(false);
     }
@@ -357,8 +355,8 @@ const FrutalesLeaderboardPage = () => {
       header: 'Pos',
       accessor: (row: FrutalesScore) => {
         const label = getScorecardStatusLabel(row.status, Boolean(row.scorecardId));
-        if (label) return <span style={{ color: label.color, fontWeight: 'bold' }}>{label.code}</span>;
-        if (row.position) return <span className={`position ${getPositionClass(row.position)}`}>{row.position}</span>;
+        if (label) return <span className="text-base font-bold text-pencil-soft">{label.code}</span>;
+        if (row.position) return <span className={cn('inline-flex size-10 items-center justify-center rounded-md text-xl font-extrabold', row.position === 1 ? 'bg-tee' : 'bg-mist')}>{row.position}</span>;
         return <span>-</span>;
       },
       width: '70px',
@@ -426,7 +424,7 @@ const FrutalesLeaderboardPage = () => {
     {
       header: 'Puntos',
       accessor: (row: FrutalesScore) => (
-        <strong style={{ color: '#2980b9' }}>
+        <strong className="text-lg">
           {row.totalPoints}
           {daPlayerIds.has(row.playerId) ? ' (DA)' : ''}
         </strong>
@@ -523,15 +521,15 @@ const FrutalesLeaderboardPage = () => {
       <div className="leaderboard-header">
         <div className="header-actions">
           <button onClick={() => navigate('/tournaments')} className="btn-back">
-            ← Volver a Torneos
+            Volver a Torneos
           </button>
           <HeaderActionDropdown label="Acciones" items={actionItems} />
         </div>
 
         <div className="tournament-info">
           <h1>{tournament?.nombre}</h1>
-          {tournament?.doublePoints && <span className="final-badge" style={{ backgroundColor: '#8e44ad' }}>FECHA DOBLE</span>}
-          {isFinal && <span className="final-badge">RESULTADOS FINALES</span>}
+          {tournament?.doublePoints && <span className="final-badge">Fecha doble</span>}
+          {isFinal && <span className="final-badge">Resultados finales</span>}
           <div className="tournament-details">
             <span className="detail-item">
               <strong>Campo:</strong> {tournament?.courseName}
@@ -552,35 +550,13 @@ const FrutalesLeaderboardPage = () => {
         </div>
       </div>
 
-      <div className="search-container" style={{ marginBottom: '1.5rem' }}>
-        <div className="search-input-wrapper" style={{ width: '50%' }}>
-          <input
-            type="text"
-            placeholder="Buscar jugadores por nombre o matrícula"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-            style={{
-              width: '100%',
-              padding: '0.75rem 2rem 0.75rem 1rem',
-              fontSize: '1rem',
-              border: '1px solid #e0e0e0',
-              borderRadius: '4px',
-              transition: 'border-color 0.3s',
-            }}
-            onFocus={(e) => e.target.style.borderColor = '#3498db'}
-            onBlur={(e) => e.target.style.borderColor = '#e0e0e0'}
-          />
-          {searchQuery && (
-            <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-          )}
-        </div>
-        {searchQuery && (
-          <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: '#7f8c8d' }}>
-            Mostrando {filteredScores.length} de {frutalesScores.length} jugadores
-          </p>
-        )}
-      </div>
+      <SearchField
+        className="mb-5"
+        label="Buscar jugadores por nombre o matrícula"
+        value={searchQuery}
+        onChange={setSearchQuery}
+        summary={`Mostrando ${filteredScores.length} de ${frutalesScores.length} jugadores.`}
+      />
 
       {error && <div className="error-message">{error}</div>}
 
@@ -591,18 +567,16 @@ const FrutalesLeaderboardPage = () => {
         </div>
       ) : (
         <>
-          <div className="leaderboard-container">
-            <Table
-              data={filteredScores}
-              columns={columns}
-              actions={actions}
-              emptyMessage="No hay jugadores que coincidan con la búsqueda"
-              getRowKey={(row) => `${row.playerId}-${row.scorecardId ?? 'no-scorecard'}`}
-            />
-          </div>
+          <Table
+            data={filteredScores}
+            columns={columns}
+            actions={actions}
+            emptyMessage="No hay jugadores que coincidan con la búsqueda"
+            getRowKey={(row) => `${row.playerId}-${row.scorecardId ?? 'no-scorecard'}`}
+          />
           <div className="update-info">
             <span className="live-indicator"></span>
-            <span>Actualizando en tiempo real cada 100 segundos</span>
+            <span>Se actualiza solo cada 100 segundos</span>
           </div>
         </>
       )}
@@ -661,139 +635,38 @@ const FrutalesLeaderboardPage = () => {
         title="Calcular puntos"
         size="medium"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-cancel" onClick={() => setShowCalculateModal(false)}>
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setShowCalculateModal(false);
-                void handleCalculateScores(recalculateHandicap);
-              }}
-            >
-              Calcular
-            </button>
-          </div>
+          <ModalActions
+            onCancel={() => setShowCalculateModal(false)}
+            onConfirm={() => {
+              setShowCalculateModal(false);
+              void handleCalculateScores(recalculateHandicap);
+            }}
+            confirmLabel="Calcular"
+          />
         }
       >
-        <p style={{ marginBottom: '1rem', color: '#475569', fontSize: '0.9rem' }}>
-          Se van a recalcular las posiciones y los puntos de este torneo.
-        </p>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={recalculateHandicap}
-            onChange={(e) => setRecalculateHandicap(e.target.checked)}
-            style={{ width: '18px', height: '18px', marginTop: '2px', cursor: 'pointer' }}
-          />
-          <span style={{ fontSize: '0.9rem', color: '#34495e' }}>
-            <strong>Recalcular HCP Course con el HCP Index actual</strong>
-            <br />
-            <span style={{ fontSize: '0.8rem', color: '#7f8c8d' }}>
-              Actualiza el HCP Course de las tarjetas entregadas de este torneo y puede cambiar el neto y las
-              posiciones. Usalo solo en torneos por finalizar o recién finalizados. No se puede usar si la llave
-              de Playoff ya está confirmada.
-            </span>
+        <p className="mb-4">Se van a recalcular las posiciones y los puntos de este torneo.</p>
+        <CheckboxField className="items-start" checked={recalculateHandicap} onChange={setRecalculateHandicap}>
+          <span>
+            <strong className="block">Recalcular HCP Course con el HCP Index actual</strong>
+            Actualiza el HCP Course de las tarjetas entregadas de este torneo y puede cambiar el neto y las
+            posiciones. Usalo solo en torneos por finalizar o recién finalizados. No se puede usar si la llave de
+            Playoff ya está confirmada.
           </span>
-        </label>
+        </CheckboxField>
       </Modal>
 
-      {/* Edit Scorecard Modal */}
       {editingScorecardId && editingScorecard && (
-        <div className="modal-overlay" onClick={handleCloseModal}>
-          <div className="modal-content scorecard-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h2>Editar Tarjeta - {editingScorecard.playerName}</h2>
-                <p className="scorecard-info">
-                  <span>
-                    HCP:{' '}
-                    {editingScorecard.handicapCourse != null
-                      ? Number(editingScorecard.handicapCourse).toFixed(1)
-                      : '-'}
-                  </span>
-                  {' | '}Score:{' '}
-                  {editingScorecard.holeScores.reduce((sum, hs) => sum + (hs.golpesPropio || 0), 0) || '-'}
-                </p>
-              </div>
-              <button className="modal-close" onClick={handleCloseModal}>×</button>
-            </div>
-
-            <div className="modal-body">
-              <div className="scorecard-table-wrapper">
-                <table className="modal-scorecard-table">
-                  <thead>
-                    <tr className="scorecard-header-row">
-                      <th className="scorecard-sticky-col">HOYO</th>
-                      {editingScorecard.holeScores
-                        .sort((a, b) => a.numeroHoyo - b.numeroHoyo)
-                        .map((holeScore) => (
-                          <th key={holeScore.id}>{holeScore.numeroHoyo}</th>
-                        ))}
-                      <th className="scorecard-total-col">TOTAL</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="scorecard-par-row">
-                      <td className="scorecard-sticky-col scorecard-label">PAR</td>
-                      {editingScorecard.holeScores
-                        .sort((a, b) => a.numeroHoyo - b.numeroHoyo)
-                        .map((holeScore) => (
-                          <td key={holeScore.id} className="scorecard-par-cell">{holeScore.par}</td>
-                        ))}
-                      <td className="scorecard-total-cell">
-                        {editingScorecard.holeScores.reduce((sum, hs) => sum + hs.par, 0)}
-                      </td>
-                    </tr>
-                    <tr className="scorecard-score-row">
-                      <td className="scorecard-sticky-col scorecard-label scorecard-player-label">SCORE</td>
-                      {editingScorecard.holeScores
-                        .sort((a, b) => a.numeroHoyo - b.numeroHoyo)
-                        .map((holeScore) => (
-                          <td key={holeScore.id} className="scorecard-input-cell">
-                            <input
-                              type="number"
-                              min="1"
-                              max="15"
-                              value={holeScore.golpesPropio || ''}
-                              onChange={(e) => handleScoreChange(holeScore.id, parseInt(e.target.value))}
-                              className={`scorecard-score-input ${getScoreShapeClassName(getScoreShapeKind(holeScore.golpesPropio, holeScore.par), 'semantic')}`}
-                            />
-                          </td>
-                        ))}
-                      <td className="scorecard-total-cell scorecard-score-total">
-                        {editingScorecard.holeScores.reduce((sum, hs) => sum + (hs.golpesPropio || 0), 0) || '-'}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', gap: '1.5rem' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: editingScorecard.holeScores.every(hs => hs.golpesPropio != null && hs.golpesPropio > 0) ? 'pointer' : 'not-allowed', color: editingScorecard.holeScores.every(hs => hs.golpesPropio != null && hs.golpesPropio > 0) ? '#2c3e50' : '#bdc3c7' }}>
-                  <input
-                    type="checkbox"
-                    checked={markAsDelivered}
-                    onChange={(e) => setMarkAsDelivered(e.target.checked)}
-                    disabled={!editingScorecard.holeScores.every(hs => hs.golpesPropio != null && hs.golpesPropio > 0) || editingScorecard.status === 'DELIVERED'}
-                    style={{ width: '18px', height: '18px', cursor: 'inherit' }}
-                  />
-                  Entregada
-                </label>
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button onClick={handleCloseModal} className="btn-cancel">Cancelar</button>
-                <button onClick={handleSaveScorecard} className="btn-save" disabled={savingScorecard}>
-                  {savingScorecard ? 'Guardando...' : 'Guardar Cambios'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <EditScorecardModal
+          scorecard={editingScorecard}
+          markAsDelivered={markAsDelivered}
+          saving={savingScorecard}
+          error={scorecardError}
+          onScoreChange={handleScoreChange}
+          onMarkAsDeliveredChange={setMarkAsDelivered}
+          onSave={handleSaveScorecard}
+          onClose={handleCloseModal}
+        />
       )}
 
       <PublicScorecardModal request={scorecardRequest} onClose={() => setScorecardRequest(null)} />

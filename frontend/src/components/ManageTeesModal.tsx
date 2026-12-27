@@ -4,7 +4,6 @@ import { courseService } from '../services/courseService';
 import { useAuth } from '../hooks/useAuth';
 import Modal from './Modal';
 import Table, { TableAction } from './Table';
-import '../components/Form.css';
 
 interface ManageTeesModalProps {
   isOpen: boolean;
@@ -128,7 +127,7 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
       size="large"
       footer={
         showForm && (
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button type="button" onClick={() => setShowForm(false)} className="btn btn-cancel">
               Cancelar
             </button>
@@ -139,8 +138,8 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
         )
       }
     >
-      <div style={{ minHeight: '400px' }}>
-        <div style={{ marginBottom: '1.5rem' }}>
+      <div>
+        <div className="mb-5">
           <button onClick={handleCreate} className="btn btn-primary">
             Agregar Tee
           </button>
@@ -153,8 +152,8 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
         )}
 
         {showForm && (
-          <div style={{ marginTop: '2rem', padding: '1.5rem', backgroundColor: '#f8f9fa', borderRadius: '8px' }}>
-            <h3 style={{ marginTop: 0 }}>{editingTee ? 'Editar Tee' : 'Agregar Tee'}</h3>
+          <div className="mt-6 border-t border-line pt-5">
+            <h3 className="mb-4 text-lg font-bold">{editingTee ? 'Editar Tee' : 'Agregar Tee'}</h3>
             <form id="tee-form" onSubmit={handleSubmit}>
               <div className="form-row">
                 <div className="form-group">
@@ -163,7 +162,7 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
                     type="text"
                     value={formData.nombre}
                     onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                    placeholder="e.g., Blanco, Rojo, Azul, Campeonato"
+                    placeholder="Ej: Blanco, Rojo, Azul, Campeonato"
                     required
                   />
                 </div>
@@ -173,14 +172,14 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
                     type="text"
                     value={formData.grupo}
                     onChange={(e) => setFormData({ ...formData, grupo: e.target.value })}
-                    placeholder="e.g., Blanco, Rojo"
+                    placeholder="Ej: Blanco, Rojo"
                   />
                 </div>
               </div>
               <div className="form-group">
                 <label>Género *</label>
-                <div style={{ display: 'flex', gap: '1.5rem', marginTop: '0.4rem' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontWeight: 500 }}>
+                <div className="flex gap-6">
+                  <label className="mb-0! flex! min-h-11 cursor-pointer items-center gap-3">
                     <input
                       type="radio"
                       name="tee-genero"
@@ -190,7 +189,7 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
                     />
                     Caballeros
                   </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontWeight: 500 }}>
+                  <label className="mb-0! flex! min-h-11 cursor-pointer items-center gap-3">
                     <input
                       type="radio"
                       name="tee-genero"

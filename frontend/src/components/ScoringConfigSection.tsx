@@ -1,8 +1,14 @@
-import { useState, useEffect, RefObject } from 'react';
+import { ReactNode, useState, useEffect, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ScoringConfig, ScoringPositionPoints } from '../types';
 import { tournamentAdminService } from '../services/tournamentAdminService';
 import Modal from './Modal';
+import CheckboxField from './CheckboxField';
+import { X } from 'lucide-react';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Select } from './ui/select';
+import { cn } from '@/lib/utils';
 
 interface ScoringConfigSectionProps {
   tournamentAdminId: number;
@@ -28,6 +34,65 @@ const TIE_BREAK_OPTIONS = [
   },
 ];
 
+const ConfigGroup = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="space-y-3">
+    <h3 className="text-lg font-bold">{title}</h3>
+    {children}
+  </section>
+);
+
+interface NumberRowProps {
+  label: string;
+  unit: string;
+  value: number;
+  onChange: (value: string) => void;
+  min?: number;
+  max?: number;
+  help?: string;
+}
+
+const NumberRow = ({ label, unit, value, onChange, min, max, help }: NumberRowProps) => (
+  <div>
+    <label className="flex items-center gap-3">
+      <span className="min-w-0 flex-1">{label}</span>
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        className="w-20 shrink-0 text-center"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <span className="w-9 shrink-0 text-pencil-soft">{unit}</span>
+    </label>
+    {help && <p className="mt-1.5 text-pencil-soft">{help}</p>}
+  </div>
+);
+
+interface RadioRowProps {
+  name: string;
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: () => void;
+}
+
+const RadioRow = ({ name, label, description, checked, onChange }: RadioRowProps) => (
+  <label
+    className={cn(
+      'flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3 py-2',
+      checked ? 'border-primary bg-mist' : 'border-line'
+    )}
+  >
+    <input type="radio" name={name} checked={checked} onChange={onChange} className="size-6 shrink-0 accent-primary" />
+    <span>
+      <span className="font-semibold">{label}</span>
+      {description && <span className="block text-pencil-soft">{description}</span>}
+    </span>
+  </label>
+);
+
 const ScoringConfigSection = ({ tournamentAdminId, tipo, onSaved, saveSlotRef }: ScoringConfigSectionProps) => {
   const [config, setConfig] = useState<ScoringConfig | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,8 +103,6 @@ const ScoringConfigSection = ({ tournamentAdminId, tipo, onSaved, saveSlotRef }:
     type: 'success',
     message: '',
   });
-  const [tooltipVisible, setTooltipVisible] = useState(false);
-  const [underParTooltipVisible, setUnderParTooltipVisible] = useState(false);
   const [saveHost, setSaveHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -141,454 +204,224 @@ const ScoringConfigSection = ({ tournamentAdminId, tipo, onSaved, saveSlotRef }:
     </button>
   );
 
-  if (loading) return <div style={{ padding: '1rem', color: '#7f8c8d' }}>Cargando configuración...</div>;
-  if (!config) return <div style={{ padding: '1rem', color: '#e74c3c' }}>{error}</div>;
+  if (loading) return <p className="py-4 text-lg">Cargando configuración...</p>;
+  if (!config) return <p role="alert" className="error-message">{error}</p>;
 
   return (
     <>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-          {/* Columna izquierda: jugadas especiales y otros */}
-          <div>
-            <h3 style={{ margin: '0 0 1rem', fontSize: '0.95rem', fontWeight: 600, color: '#34495e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Puntos por jugada especial
-            </h3>
-            <div style={{ display: 'grid', gap: '0.75rem' }}>
-              {[
-                { field: 'birdiePoints' as const, label: 'Birdie' },
-                { field: 'eaglePoints' as const, label: 'Eagle' },
-                { field: 'acePoints' as const, label: 'Hoyo en uno (Ace)' },
-                { field: 'participationPoints' as const, label: 'Participación' },
-              ].map(({ field, label }) => (
-                <div key={field} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <label style={{ flex: 1, fontSize: '0.9rem', color: '#555' }}>{label}</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={config[field] as number}
-                    onChange={(e) => handleFieldChange(field, parseInt(e.target.value) || 0)}
-                    style={inputStyle}
-                  />
-                  <span style={{ fontSize: '0.85rem', color: '#7f8c8d', minWidth: '30px' }}>pts</span>
-                </div>
-              ))}
-            </div>
+      <div className="grid gap-8 text-base text-pencil lg:grid-cols-2">
+        <div className="space-y-7">
+          <ConfigGroup title="Puntos por jugada especial">
+            {[
+              { field: 'birdiePoints' as const, label: 'Birdie' },
+              { field: 'eaglePoints' as const, label: 'Eagle' },
+              { field: 'acePoints' as const, label: 'Hoyo en uno (Ace)' },
+              { field: 'participationPoints' as const, label: 'Participación' },
+            ].map(({ field, label }) => (
+              <NumberRow
+                key={field}
+                label={label}
+                unit="pts"
+                min={0}
+                value={config[field] as number}
+                onChange={(value) => handleFieldChange(field, parseInt(value) || 0)}
+              />
+            ))}
+          </ConfigGroup>
 
-            {/* Clasificación Sin HCP — solo CLASICO */}
-            {tipo === 'CLASICO' && (
-              <div style={{ marginTop: '1.5rem' }}>
-                <h3 style={{ margin: '0 0 1rem', fontSize: '0.95rem', fontWeight: 600, color: '#34495e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Clasificación Sin HCP
-                </h3>
-                <div style={{ display: 'grid', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <label style={{ flex: 1, fontSize: '0.9rem', color: '#555' }}>Clasificados al playoff</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={config.qualifiedPlayoffPositionsScratch ?? 0}
-                      onChange={(e) => handleFieldChange('qualifiedPlayoffPositionsScratch', parseInt(e.target.value) || 0)}
-                      style={inputStyle}
-                    />
-                    <span style={{ fontSize: '0.85rem', color: '#7f8c8d', minWidth: '30px' }}>pos.</span>
-                  </div>
-                  {(config.qualifiedPlayoffPositionsScratch ?? 0) === 0 && (
-                    <div style={{ fontSize: '0.78rem', color: '#7f8c8d', fontStyle: 'italic', paddingLeft: '0.1rem' }}>
-                      Con valor 0, la clasificación y la tabla Sin HCP no se calculan ni se muestran.
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+          {/* Clasificación Sin HCP: solo CLASICO */}
+          {tipo === 'CLASICO' && (
+            <ConfigGroup title="Clasificación sin HCP">
+              <NumberRow
+                label="Clasificados al playoff"
+                unit="pos."
+                min={0}
+                value={config.qualifiedPlayoffPositionsScratch ?? 0}
+                onChange={(value) => handleFieldChange('qualifiedPlayoffPositionsScratch', parseInt(value) || 0)}
+                help={
+                  (config.qualifiedPlayoffPositionsScratch ?? 0) === 0
+                    ? 'Con valor 0, la clasificación y la tabla sin HCP no se calculan ni se muestran.'
+                    : undefined
+                }
+              />
+            </ConfigGroup>
+          )}
 
-            {/* Clasificación Con HCP */}
-            <div style={{ marginTop: '1.5rem' }}>
-              <h3 style={{ margin: '0 0 1rem', fontSize: '0.95rem', fontWeight: 600, color: '#34495e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Clasificación Con HCP
-              </h3>
-              <div style={{ display: 'grid', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <label style={{ flex: 1, fontSize: '0.9rem', color: '#555' }}>Clasificados al playoff</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={config.qualifiedPlayoffPositions}
-                    onChange={(e) => handleFieldChange('qualifiedPlayoffPositions', parseInt(e.target.value) || 1)}
-                    style={inputStyle}
-                  />
-                  <span style={{ fontSize: '0.85rem', color: '#7f8c8d', minWidth: '30px' }}>pos.</span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <label style={{ flex: 1, fontSize: '0.9rem', color: '#555' }}>
-                    Porcentaje de HCP Course (Match Play)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={config.matchPlayHcpPercent ?? 100}
-                    onChange={(e) => {
-                      const parsed = e.target.value === '' ? 0 : parseInt(e.target.value, 10);
-                      if (!Number.isFinite(parsed)) return;
-                      handleFieldChange('matchPlayHcpPercent', Math.min(100, Math.max(0, parsed)));
-                    }}
-                    style={inputStyle}
-                  />
-                  <span style={{ fontSize: '0.85rem', color: '#7f8c8d', minWidth: '30px' }}>%</span>
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#7f8c8d', fontStyle: 'italic', paddingLeft: '0.1rem' }}>
-                  Porcentaje del HCP Course con el que se reparten los golpes del Match Play Con HCP.
-                  Queda fijo en el partido la primera vez que un jugador abre la tarjeta.
-                </div>
-
-                {/* Modo de clasificación: solo para torneos CLASICO */}
-                {tipo === 'CLASICO' && (
-                  <div style={{ paddingTop: '0.1rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                      {[
-                        { value: 'GLOBAL', label: 'Global', description: `Clasifican los primeros ${config.qualifiedPlayoffPositions} del total Con HCP.` },
-                        { value: 'PER_CATEGORY', label: 'Por Categoría', description: `Clasifican los primeros ${config.qualifiedPlayoffPositions} de cada categoría Con HCP.` },
-                      ].map((opt) => (
-                        <label
-                          key={opt.value}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'flex-start',
-                            gap: '0.5rem',
-                            cursor: 'pointer',
-                            padding: '0.4rem 0.6rem',
-                            borderRadius: '4px',
-                            background: config.hcpQualifiedMode === opt.value ? '#f0f7ff' : 'transparent',
-                            border: `1px solid ${config.hcpQualifiedMode === opt.value ? '#3498db' : 'transparent'}`,
-                            transition: 'background 0.15s',
-                          }}
-                        >
-                          <input
-                            type="radio"
-                            name="hcpQualifiedMode"
-                            value={opt.value}
-                            checked={config.hcpQualifiedMode === opt.value}
-                            onChange={() => handleFieldChange('hcpQualifiedMode', opt.value)}
-                            style={{ marginTop: '2px', flexShrink: 0 }}
-                          />
-                          <div>
-                            <span style={{ fontSize: '0.88rem', fontWeight: 600, color: '#34495e' }}>{opt.label}</span>
-                            <span style={{ display: 'block', fontSize: '0.78rem', color: '#7f8c8d', marginTop: '1px' }}>
-                              {opt.description}
-                            </span>
-                          </div>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Otros */}
-            <div style={{ marginTop: '1.5rem' }}>
-              <h3 style={{ margin: '0 0 1rem', fontSize: '0.95rem', fontWeight: 600, color: '#34495e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Otros
-              </h3>
-              <div style={{ display: 'grid', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <label style={{ flex: 1, fontSize: '0.9rem', color: '#555' }}>Puestos restantes</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={config.remainingPositionsPoints}
-                    onChange={(e) => handleFieldChange('remainingPositionsPoints', parseInt(e.target.value) || 0)}
-                    style={inputStyle}
-                  />
-                  <span style={{ fontSize: '0.85rem', color: '#7f8c8d', minWidth: '30px' }}>pts</span>
-                </div>
-
-                <div style={{ marginTop: '0.35rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={config.discountUnderPar ?? false}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setConfig({
-                            ...config,
-                            discountUnderPar: checked,
-                            underParDiscountMode: checked
-                              ? (config.underParDiscountMode ?? 'FIRST_PLACE')
-                              : config.underParDiscountMode,
-                          });
-                        }}
-                        style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                      />
-                      <span style={{ fontSize: '0.9rem', color: '#34495e', fontWeight: 600 }}>
-                        Descontar golpes bajo Par
-                      </span>
-                    </label>
-                    <div style={{ position: 'relative' }}>
-                      <button
-                        type="button"
-                        onMouseEnter={() => setUnderParTooltipVisible(true)}
-                        onMouseLeave={() => setUnderParTooltipVisible(false)}
-                        style={{
-                          background: '#3498db',
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: '50%',
-                          width: '22px',
-                          height: '22px',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          cursor: 'default',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                        }}
-                      >
-                        ?
-                      </button>
-                      {underParTooltipVisible && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            bottom: '130%',
-                            left: 0,
-                            background: '#2c3e50',
-                            color: '#fff',
-                            borderRadius: '6px',
-                            padding: '0.6rem 0.8rem',
-                            fontSize: '0.8rem',
-                            lineHeight: '1.4',
-                            width: '280px',
-                            zIndex: 100,
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-                          }}
-                        >
-                          Con esta opcion activa, en la fecha inmediata siguiente se descontarán el total de golpes Bajo Par
-                          que el o los jugadores hayan hecho en la fecha previa. Por ejemplo: Fecha 1, Jugador A
-                          (HCP Course 5) hizo -3 (3 Bajo Par), en la fecha inmediata siguiente, su HCP Course descontara 3
-                          golpes (HCP Course 2). 
-                          Esta regla no se arrastra a las fechas posteriores, es decir, si Jugador A no
-                          participa en la fecha 2, en la fecha 3, su HCP Course no descontará ningún golpe.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {config.discountUnderPar && (
-                    <div style={{ marginTop: '0.75rem', paddingLeft: '1.7rem' }}>
-                      <span style={{ display: 'block', fontSize: '0.85rem', color: '#555', marginBottom: '0.4rem' }}>
-                        Descuenta:
-                      </span>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        {[
-                          { value: 'FIRST_PLACE', label: 'Primer puesto con Bajo Par' },
-                          { value: 'ALL_UNDER_PAR', label: 'Todos los Bajo Par' },
-                        ].map((opt) => (
-                          <label
-                            key={opt.value}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}
-                          >
-                            <input
-                              type="radio"
-                              name="underParDiscountMode"
-                              value={opt.value}
-                              checked={(config.underParDiscountMode ?? 'FIRST_PLACE') === opt.value}
-                              onChange={() => handleFieldChange('underParDiscountMode', opt.value)}
-                            />
-                            <span style={{ fontSize: '0.88rem', color: '#34495e' }}>{opt.label}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Criterio de desempate */}
-            <div style={{ marginTop: '1.5rem' }}>
-              <h3 style={{ margin: '0 0 1rem', fontSize: '0.95rem', fontWeight: 600, color: '#34495e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Criterio de desempate
-              </h3>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <select
-                  value={config.tieBreakMode}
-                  onChange={(e) => handleFieldChange('tieBreakMode', e.target.value)}
-                  style={{ ...inputStyle, flex: 1, width: 'auto' }}
-                >
-                  {TIE_BREAK_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                {/* Tooltip con información del criterio seleccionado */}
-                <div style={{ position: 'relative' }}>
-                  <button
-                    type="button"
-                    onMouseEnter={() => setTooltipVisible(true)}
-                    onMouseLeave={() => setTooltipVisible(false)}
-                    style={{
-                      background: '#3498db',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '50%',
-                      width: '22px',
-                      height: '22px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'default',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    ?
-                  </button>
-                  {tooltipVisible && selectedTieBreak && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        bottom: '130%',
-                        right: 0,
-                        background: '#2c3e50',
-                        color: '#fff',
-                        borderRadius: '6px',
-                        padding: '0.6rem 0.8rem',
-                        fontSize: '0.8rem',
-                        lineHeight: '1.4',
-                        width: '260px',
-                        zIndex: 100,
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
-                      }}
-                    >
-                      <strong style={{ display: 'block', marginBottom: '0.25rem' }}>{selectedTieBreak.label}</strong>
-                      {selectedTieBreak.tooltip}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Columna derecha: puntos por posición */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-              <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: '#34495e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Puntos por posición
-              </h3>
-              <button
-                type="button"
-                onClick={handleAddPosition}
-                style={{
-                  background: '#3498db',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: '4px',
-                  padding: '0.35rem 0.85rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                + Agregar puesto
-              </button>
-            </div>
-
-            {config.positionPoints.length === 0 ? (
-              <div
-                style={{
-                  border: '2px dashed #dee2e6',
-                  borderRadius: '6px',
-                  padding: '1.5rem',
-                  textAlign: 'center',
-                  color: '#7f8c8d',
-                  fontSize: '0.9rem',
-                }}
-              >
-                No hay puestos configurados. Los jugadores recibirán los puntos de "puestos restantes".
-              </div>
-            ) : (
-              <div style={{ border: '1px solid #e0e0e0', borderRadius: '6px', overflow: 'hidden' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr style={{ background: '#f8f9fa' }}>
-                      <th style={thStyle}>Puesto</th>
-                      <th style={thStyle}>Puntos</th>
-                      <th style={{ ...thStyle, width: '50px' }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {config.positionPoints
-                      .slice()
-                      .sort((a, b) => a.position - b.position)
-                      .map((pp, index) => (
-                        <tr key={index} style={{ borderTop: '1px solid #f0f0f0' }}>
-                          <td style={tdStyle}>
-                            <input
-                              type="number"
-                              min={1}
-                              value={pp.position}
-                              onChange={(e) => handlePositionChange(index, 'position', parseInt(e.target.value) || 1)}
-                              style={{ ...inputStyle, width: '70px', textAlign: 'center' }}
-                            />
-                          </td>
-                          <td style={tdStyle}>
-                            <input
-                              type="number"
-                              min={0}
-                              value={pp.points}
-                              onChange={(e) => handlePositionChange(index, 'points', parseInt(e.target.value) || 0)}
-                              style={{ ...inputStyle, width: '80px', textAlign: 'center' }}
-                            />
-                          </td>
-                          <td style={{ ...tdStyle, textAlign: 'center' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleRemovePosition(index)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: '#e74c3c',
-                                cursor: 'pointer',
-                                fontSize: '1rem',
-                                fontWeight: 700,
-                                padding: '0.2rem 0.4rem',
-                              }}
-                              title="Eliminar puesto"
-                            >
-                              ✕
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            <div
-              style={{
-                marginTop: '0.75rem',
-                padding: '0.6rem 0.8rem',
-                background: '#f0f7ff',
-                borderRadius: '4px',
-                fontSize: '0.82rem',
-                color: '#2980b9',
-                lineHeight: '1.4',
+          <ConfigGroup title="Clasificación con HCP">
+            <NumberRow
+              label="Clasificados al playoff"
+              unit="pos."
+              min={1}
+              value={config.qualifiedPlayoffPositions}
+              onChange={(value) => handleFieldChange('qualifiedPlayoffPositions', parseInt(value) || 1)}
+            />
+            <NumberRow
+              label="Porcentaje de HCP Course (Match Play)"
+              unit="%"
+              min={0}
+              max={100}
+              value={config.matchPlayHcpPercent ?? 100}
+              onChange={(value) => {
+                const parsed = value === '' ? 0 : parseInt(value, 10);
+                if (!Number.isFinite(parsed)) return;
+                handleFieldChange('matchPlayHcpPercent', Math.min(100, Math.max(0, parsed)));
               }}
-            >
-              Los jugadores en puestos no listados recibirán <strong>{config.remainingPositionsPoints} pts</strong> (configurable en "Puestos restantes").
+              help="Porcentaje del HCP Course con el que se reparten los golpes del Match Play con HCP. Queda fijo en el partido la primera vez que un jugador abre la tarjeta."
+            />
+
+            {/* Modo de clasificación: solo para torneos CLASICO */}
+            {tipo === 'CLASICO' &&
+              [
+                {
+                  value: 'GLOBAL',
+                  label: 'Global',
+                  description: `Clasifican los primeros ${config.qualifiedPlayoffPositions} del total con HCP.`,
+                },
+                {
+                  value: 'PER_CATEGORY',
+                  label: 'Por categoría',
+                  description: `Clasifican los primeros ${config.qualifiedPlayoffPositions} de cada categoría con HCP.`,
+                },
+              ].map((option) => (
+                <RadioRow
+                  key={option.value}
+                  name="hcpQualifiedMode"
+                  label={option.label}
+                  description={option.description}
+                  checked={config.hcpQualifiedMode === option.value}
+                  onChange={() => handleFieldChange('hcpQualifiedMode', option.value)}
+                />
+              ))}
+          </ConfigGroup>
+
+          <ConfigGroup title="Otros">
+            <NumberRow
+              label="Puestos restantes"
+              unit="pts"
+              min={0}
+              value={config.remainingPositionsPoints}
+              onChange={(value) => handleFieldChange('remainingPositionsPoints', parseInt(value) || 0)}
+            />
+            <div>
+              <CheckboxField
+                checked={config.discountUnderPar ?? false}
+                onChange={(checked) =>
+                  setConfig({
+                    ...config,
+                    discountUnderPar: checked,
+                    underParDiscountMode: checked
+                      ? (config.underParDiscountMode ?? 'FIRST_PLACE')
+                      : config.underParDiscountMode,
+                  })
+                }
+              >
+                <span className="font-semibold">Descontar golpes bajo par</span>
+              </CheckboxField>
+              <p className="text-pencil-soft">
+                En la fecha inmediata siguiente se descuentan del HCP Course los golpes bajo par de la fecha
+                previa. Por ejemplo, un jugador con HCP Course 5 que hizo -3 juega la siguiente con 2. No se
+                arrastra: si no participa en esa fecha, en las posteriores no se le descuenta nada.
+              </p>
             </div>
-          </div>
+            {config.discountUnderPar &&
+              [
+                { value: 'FIRST_PLACE', label: 'Primer puesto con bajo par' },
+                { value: 'ALL_UNDER_PAR', label: 'Todos los bajo par' },
+              ].map((option) => (
+                <RadioRow
+                  key={option.value}
+                  name="underParDiscountMode"
+                  label={option.label}
+                  checked={(config.underParDiscountMode ?? 'FIRST_PLACE') === option.value}
+                  onChange={() => handleFieldChange('underParDiscountMode', option.value)}
+                />
+              ))}
+          </ConfigGroup>
+
+          <ConfigGroup title="Criterio de desempate">
+            <Select
+              aria-label="Criterio de desempate"
+              value={config.tieBreakMode}
+              onChange={(e) => handleFieldChange('tieBreakMode', e.target.value)}
+            >
+              {TIE_BREAK_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </Select>
+            {selectedTieBreak && <p className="text-pencil-soft">{selectedTieBreak.tooltip}</p>}
+          </ConfigGroup>
         </div>
 
+        <ConfigGroup title="Puntos por posición">
+          {config.positionPoints.length > 0 && (
+            <table className="w-full max-w-sm text-left">
+              <thead>
+                <tr className="[&_th]:pb-2 [&_th]:font-semibold">
+                  <th scope="col">Puesto</th>
+                  <th scope="col">Puntos</th>
+                  <th scope="col"><span className="sr-only">Eliminar</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {config.positionPoints
+                  .slice()
+                  .sort((a, b) => a.position - b.position)
+                  .map((pp, index) => (
+                    <tr key={index} className="[&_td]:pb-2 [&_td]:pr-3">
+                      <td>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          className="text-center"
+                          aria-label={`Puesto de la fila ${index + 1}`}
+                          value={pp.position}
+                          onChange={(e) => handlePositionChange(index, 'position', parseInt(e.target.value) || 1)}
+                        />
+                      </td>
+                      <td>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          className="text-center"
+                          aria-label={`Puntos del puesto ${pp.position}`}
+                          value={pp.points}
+                          onChange={(e) => handlePositionChange(index, 'points', parseInt(e.target.value) || 0)}
+                        />
+                      </td>
+                      <td className="w-px">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                          onClick={() => handleRemovePosition(index)}
+                          aria-label={`Eliminar puesto ${pp.position}`}
+                        >
+                          <X />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          )}
+          <Button type="button" variant="outline" onClick={handleAddPosition}>
+            Agregar puesto
+          </Button>
+          <p className="text-pencil-soft">
+            {config.positionPoints.length === 0 ? 'No hay puestos configurados. Todos los jugadores' : 'Los puestos que no están en la lista'}{' '}
+            reciben <strong className="text-pencil">{config.remainingPositionsPoints} pts</strong> (se cambia en
+            &quot;Puestos restantes&quot;).
+          </p>
+        </ConfigGroup>
+      </div>
+
         {saveHost ? createPortal(saveButton, saveHost) : (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
+          <div className="mt-6 flex justify-end">
             {saveButton}
           </div>
         )}
@@ -602,30 +435,6 @@ const ScoringConfigSection = ({ tournamentAdminId, tipo, onSaved, saveSlotRef }:
       />
     </>
   );
-};
-
-const inputStyle: React.CSSProperties = {
-  border: '1px solid #dee2e6',
-  borderRadius: '4px',
-  padding: '0.35rem 0.5rem',
-  fontSize: '0.9rem',
-  width: '70px',
-  outline: 'none',
-};
-
-const thStyle: React.CSSProperties = {
-  padding: '0.6rem 0.75rem',
-  textAlign: 'left',
-  fontSize: '0.82rem',
-  fontWeight: 600,
-  color: '#555',
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
-};
-
-const tdStyle: React.CSSProperties = {
-  padding: '0.5rem 0.75rem',
-  fontSize: '0.9rem',
 };
 
 export default ScoringConfigSection;

@@ -1,5 +1,3 @@
-import '@fontsource-variable/overpass';
-
 /** Marca Golfero para las pantallas públicas de inicio y login (sobre fondo verde). */
 const Brand = () => (
   <span className="inline-flex items-center gap-2 text-white">

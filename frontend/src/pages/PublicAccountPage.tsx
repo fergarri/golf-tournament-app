@@ -1,9 +1,12 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { accountService } from '../services/accountService';
 import { PublicAccountStatement } from '../types';
 import { DebtAccountIcon, PaidAccountIcon } from '../components/AccountStatusIcons';
-import './PublicAccountPage.css';
+import AccessCard from '../components/AccessCard';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 
 const MIN_YEAR = 1990;
 const MAX_YEAR = 2080;
@@ -11,18 +14,18 @@ const SESSION_MS = 10 * 60 * 1000;
 const MATRICULA_KEY = 'publicAccountMatricula';
 const ACTIVITY_KEY = 'publicAccountLastActivity';
 const MONTHS = [
-  { month: 1, label: 'Ene' },
-  { month: 2, label: 'Feb' },
-  { month: 3, label: 'Mar' },
-  { month: 4, label: 'Abr' },
-  { month: 5, label: 'May' },
-  { month: 6, label: 'Jun' },
-  { month: 7, label: 'Jul' },
-  { month: 8, label: 'Ago' },
-  { month: 9, label: 'Sep' },
-  { month: 10, label: 'Oct' },
-  { month: 11, label: 'Nov' },
-  { month: 12, label: 'Dic' },
+  { month: 1, label: 'Enero' },
+  { month: 2, label: 'Febrero' },
+  { month: 3, label: 'Marzo' },
+  { month: 4, label: 'Abril' },
+  { month: 5, label: 'Mayo' },
+  { month: 6, label: 'Junio' },
+  { month: 7, label: 'Julio' },
+  { month: 8, label: 'Agosto' },
+  { month: 9, label: 'Septiembre' },
+  { month: 10, label: 'Octubre' },
+  { month: 11, label: 'Noviembre' },
+  { month: 12, label: 'Diciembre' },
 ];
 
 const formatAmount = (value: number) => {
@@ -175,133 +178,121 @@ const PublicAccountPage = () => {
     setMatriculaInput('');
   };
 
-  return (
-    <div className="public-account-page">
-      <div className="public-account-shell">
-        <div className="public-account-brand">
-          <div className="public-account-brand-icon">
-            <Wallet size={18} />
-          </div>
+  if (!matricula) {
+    return (
+      <AccessCard title="Estado de cuenta" subtitle="Las cuotas pagas e impagas de tu club">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <h1>Estado de cuenta</h1>
-            <p>Consulta de cuotas del club</p>
+            <Label htmlFor="public-account-matricula" className="mb-2 block">Número de matrícula</Label>
+            <Input
+              id="public-account-matricula"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              className="h-14 text-xl font-semibold"
+              value={matriculaInput}
+              onChange={(e) => setMatriculaInput(e.target.value)}
+              autoFocus
+            />
           </div>
-        </div>
-
-        <div className="public-account-card">
-          {!matricula ? (
-            <form className="public-account-login" onSubmit={handleSubmit}>
-              <h2>Ingresá tu matrícula</h2>
-              <p>Vas a ver las cuotas pagas e impagas de tu club.</p>
-              <label htmlFor="public-account-matricula">Matrícula</label>
-              <input
-                id="public-account-matricula"
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                value={matriculaInput}
-                onChange={(e) => setMatriculaInput(e.target.value)}
-                placeholder="Número de matrícula"
-                autoFocus
-              />
-              {error && <div className="public-account-error">{error}</div>}
-              {sessionExpired && !error && (
-                <div className="public-account-error">La sesión expiró. Ingresá nuevamente tu matrícula.</div>
-              )}
-              <button type="submit" disabled={submitting}>
-                {submitting ? 'Consultando...' : 'Ver estado de cuenta'}
-              </button>
-            </form>
-          ) : loading && !statement ? (
-            <div className="public-account-loading">
-              <Loader2 className="inline h-4 w-4 animate-spin" /> Cargando estado de cuenta...
-            </div>
-          ) : statement ? (
-            <>
-              <div className="public-account-header">
-                <div>
-                  <h2>{statement.apellido}, {statement.nombre}</h2>
-                  <p className="public-account-meta">
-                    Mat. {statement.matricula} · {statement.courseName}
-                  </p>
-                </div>
-                <button type="button" className="public-account-logout" onClick={handleLogout}>
-                  Salir
-                </button>
-              </div>
-
-              <div className="public-account-year">
-                <button
-                  type="button"
-                  onClick={() => applyYear(year - 1)}
-                  disabled={year <= MIN_YEAR}
-                  aria-label="Año anterior"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <input
-                  type="number"
-                  min={MIN_YEAR}
-                  max={MAX_YEAR}
-                  value={yearDraft}
-                  onChange={(e) => setYearDraft(e.target.value)}
-                  onBlur={() => applyYear(Number(yearDraft))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') applyYear(Number(yearDraft));
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => applyYear(year + 1)}
-                  disabled={year >= MAX_YEAR}
-                  aria-label="Año siguiente"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-
-              {error && <div className="public-account-error">{error}</div>}
-
-              <div className="public-account-summary">
-                <div className="paid">
-                  <strong>{paidCount}</strong>
-                  <span>Pagas</span>
-                </div>
-                <div className="debt">
-                  <strong>{debtCount}</strong>
-                  <span>Impagas</span>
-                </div>
-              </div>
-
-              <div className="public-account-grid">
-                {MONTHS.map(({ month, label }) => {
-                  const amount = paymentsByMonth.get(month);
-                  const paid = amount != null;
-                  return (
-                    <div key={month} className={`public-account-month ${paid ? 'paid' : 'debt'}`}>
-                      <span className="month-name">{label}</span>
-                      {paid ? <PaidAccountIcon className="h-6 w-6" /> : <DebtAccountIcon className="h-6 w-6" />}
-                      {paid ? (
-                        <span className="month-amount">${formatAmount(amount)}</span>
-                      ) : (
-                        <span className="month-status">Impaga</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <div>
-              <div className="public-account-error">{error || 'No se pudo cargar el estado de cuenta'}</div>
-              <button type="button" className="public-account-logout" onClick={handleLogout} style={{ marginTop: '0.75rem' }}>
-                Volver
-              </button>
-            </div>
+          {(error || sessionExpired) && (
+            <p role="alert" className="error-message mb-0">
+              {error || 'La sesión expiró. Ingresá nuevamente tu matrícula.'}
+            </p>
           )}
+          <Button type="submit" className="h-14 w-full text-lg font-bold" disabled={submitting}>
+            {submitting ? 'Consultando...' : 'Ver estado de cuenta'}
+          </Button>
+        </form>
+      </AccessCard>
+    );
+  }
+
+  if (loading && !statement) return <div className="loading">Cargando estado de cuenta...</div>;
+
+  if (!statement) {
+    return (
+      <AccessCard title="Estado de cuenta">
+        <p role="alert" className="error-message">{error || 'No se pudo cargar el estado de cuenta'}</p>
+        <Button type="button" variant="outline" onClick={handleLogout}>Volver</Button>
+      </AccessCard>
+    );
+  }
+
+  return (
+    <AccessCard
+      title={`${statement.apellido}, ${statement.nombre}`}
+      subtitle={`${statement.courseName}, matrícula ${statement.matricula}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Cuotas</h2>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => applyYear(year - 1)}
+            disabled={year <= MIN_YEAR}
+            aria-label="Año anterior"
+          >
+            <ChevronLeft />
+          </Button>
+          <Input
+            type="number"
+            inputMode="numeric"
+            className="h-11 w-20 px-1 text-center text-lg font-bold tabular-nums"
+            aria-label="Año"
+            min={MIN_YEAR}
+            max={MAX_YEAR}
+            value={yearDraft}
+            onChange={(e) => setYearDraft(e.target.value)}
+            onBlur={() => applyYear(Number(yearDraft))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applyYear(Number(yearDraft));
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => applyYear(year + 1)}
+            disabled={year >= MAX_YEAR}
+            aria-label="Año siguiente"
+          >
+            <ChevronRight />
+          </Button>
         </div>
       </div>
-    </div>
+
+      {error && <p role="alert" className="error-message mb-0 mt-4">{error}</p>}
+
+      <p className="mt-4 text-lg">
+        <strong>{paidCount}</strong> {paidCount === 1 ? 'paga' : 'pagas'} y{' '}
+        <strong>{debtCount}</strong> {debtCount === 1 ? 'impaga' : 'impagas'}
+      </p>
+
+      <ul className="mt-2 divide-y divide-line border-y border-line">
+        {MONTHS.map(({ month, label }) => {
+          const amount = paymentsByMonth.get(month);
+          const paid = amount != null;
+          return (
+            <li key={month} className="flex min-h-12 items-center gap-3 py-2 text-lg">
+              {paid ? <PaidAccountIcon className="size-7 shrink-0" /> : <DebtAccountIcon className="size-7 shrink-0" />}
+              <span className="flex-1">{label}</span>
+              {paid ? (
+                <strong className="tabular-nums">${formatAmount(amount)}</strong>
+              ) : (
+                <strong className="text-red-700">Impaga</strong>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <Button type="button" variant="outline" className="mt-6 w-full" onClick={handleLogout}>
+        Salir
+      </Button>
+    </AccessCard>
   );
 };
 

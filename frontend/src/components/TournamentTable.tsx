@@ -128,7 +128,7 @@ const TournamentTable = ({ tournaments, actions, emptyMessage, showType = false 
                 <p className="text-base">Inscriptos: <Occupancy tournament={tournament} /></p>
                 <p className="text-base">Código: <span className="font-semibold">{tournament.codigo}</span></p>
                 <div className="mt-3">
-                  <ActionMenu items={getMenuItems(tournament)} appearance="brand" subject={tournament.nombre} />
+                  <ActionMenu items={getMenuItems(tournament)} subject={tournament.nombre} />
                 </div>
               </div>
             </li>
@@ -179,7 +179,7 @@ const TournamentTable = ({ tournaments, actions, emptyMessage, showType = false 
                   <td className="px-3 py-3 tabular-nums"><Occupancy tournament={tournament} /></td>
                   <td className="px-3 py-3 font-semibold">{tournament.codigo}</td>
                   <td className="px-3 py-2">
-                    <ActionMenu items={getMenuItems(tournament)} appearance="brand" subject={tournament.nombre} />
+                    <ActionMenu items={getMenuItems(tournament)} subject={tournament.nombre} />
                   </td>
                 </tr>
               );

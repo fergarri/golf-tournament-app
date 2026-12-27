@@ -4,12 +4,11 @@ import { tournamentAdminStageService } from '../services/tournamentAdminStageSer
 import { excelExportService } from '../services/excelExportService';
 import { TournamentAdminStageBoard, TournamentAdminStageBoardRow } from '../types';
 import { formatDateSafe } from '../utils/dateUtils';
-import { standardRank, computeRowspans } from '../utils/ranking';
+import { standardRank } from '../utils/ranking';
 import Modal from '../components/Modal';
 import HeaderActionDropdown, { HeaderActionItem } from '../components/HeaderActionDropdown';
-import '../components/Form.css';
-import '../components/Table.css';
-import './TournamentLeaderboardPage.css';
+import PointsTable from '../components/PointsTable';
+import Tabs from '../components/Tabs';
 
 const TournamentAdminStageBoardPage = () => {
   const { id, stageId } = useParams<{ id: string; stageId: string }>();
@@ -90,78 +89,6 @@ const TournamentAdminStageBoardPage = () => {
     ? (board.categoryRows?.reduce((acc, c) => acc + c.rows.length, 0) ?? board.rows.length)
     : board.rows.length;
 
-  const renderTable = (rows: TournamentAdminStageBoardRow[]) => {
-    const rowspans = computeRowspans(rows, r => r.totalPoints);
-    return (
-      <div style={{ overflowX: 'auto' }}>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Jugador</th>
-              {board.tournaments.map(tournament => (
-                <th
-                  key={tournament.tournamentId}
-                  style={{
-                    minWidth: '150px',
-                    textAlign: 'center',
-                    background: tournament.doublePoints ? '#fff2cc' : undefined,
-                  }}
-                  title={tournament.tournamentName}
-                >
-                  Fecha: {formatDateSafe(tournament.fechaInicio)}
-                </th>
-              ))}
-              <th style={{ textAlign: 'center' }}>Puntos</th>
-              <th style={{ textAlign: 'center' }}>Posición</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={4 + board.tournaments.length} className="empty-row">
-                  No hay jugadores para mostrar en esta etapa
-                </td>
-              </tr>
-            ) : (
-              rows.map((row, index) => {
-                const span = rowspans[index];
-                const pos = standardRank(rows, index, r => r.totalPoints);
-                return (
-                  <tr key={row.playerId}>
-                    <td>
-                      <span className="truncated-label" title={row.playerName}>{row.playerName}</span>
-                    </td>
-                    {board.tournaments.map(tournament => (
-                      <td
-                        key={`${row.playerId}-${tournament.tournamentId}`}
-                        style={{
-                          textAlign: 'center',
-                          background: tournament.doublePoints ? '#fff2cc' : undefined,
-                          fontWeight: tournament.doublePoints ? 700 : 500,
-                        }}
-                      >
-                        {row.pointsByTournament[tournament.tournamentId] ?? 0}
-                      </td>
-                    ))}
-                    <td style={{ textAlign: 'center', fontWeight: 700 }}>{row.totalPoints}</td>
-                    {span > 0 && (
-                      <td
-                        rowSpan={span}
-                        style={{ textAlign: 'center', verticalAlign: 'middle', fontWeight: 600 }}
-                      >
-                        {pos}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-    );
-  };
-
   return (
     <div className="leaderboard-page">
       <div className="leaderboard-header">
@@ -170,7 +97,7 @@ const TournamentAdminStageBoardPage = () => {
             onClick={() => navigate(`/administration/${tournamentAdminId}/stages`)}
             className="btn-back"
           >
-            ← Volver a Etapas
+            Volver a Etapas
           </button>
           <HeaderActionDropdown
             label="Acciones"
@@ -209,65 +136,44 @@ const TournamentAdminStageBoardPage = () => {
 
       {/* Tabs por categoría + Scratch para CLASICO */}
       {isClasic && board.categoryRows && board.categoryRows.length > 0 && (
-        <div style={{ display: 'flex', gap: '0', marginBottom: '1.5rem', borderBottom: '2px solid #e0e0e0', flexWrap: 'wrap' }}>
-          {board.categoryRows.map(cat => {
-            const tabId = cat.categoryId.toString();
-            const isActive = activeTab === tabId;
-            return (
-              <button
-                key={cat.categoryId}
-                onClick={() => setActiveTab(tabId)}
-                style={{
-                  padding: '0.75rem 1.5rem',
-                  border: 'none',
-                  borderBottom: isActive ? '3px solid #2980b9' : '3px solid transparent',
-                  background: 'none',
-                  cursor: 'pointer',
-                  fontWeight: isActive ? 700 : 400,
-                  color: isActive ? '#2980b9' : '#555',
-                  fontSize: '1rem',
-                }}
-              >
-                {cat.categoryName} ({cat.handicapMin}-{cat.handicapMax})
-              </button>
-            );
-          })}
-          <button
-            onClick={() => setActiveTab('scratch')}
-            style={{
-              padding: '0.75rem 1.5rem',
-              border: 'none',
-              borderBottom: activeTab === 'scratch' ? '3px solid #2980b9' : '3px solid transparent',
-              background: 'none',
-              cursor: 'pointer',
-              fontWeight: activeTab === 'scratch' ? 700 : 400,
-              color: activeTab === 'scratch' ? '#2980b9' : '#555',
-              fontSize: '1rem',
-            }}
-          >
-            Scratch
-          </button>
-        </div>
+        <Tabs
+          tabs={[
+            ...board.categoryRows.map((cat) => ({
+              id: cat.categoryId.toString(),
+              label: `${cat.categoryName} (${cat.handicapMin}-${cat.handicapMax})`,
+            })),
+            { id: 'scratch', label: 'Scratch' },
+          ]}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+        />
       )}
 
-      <div className="leaderboard-container">
-        {renderTable(displayRows)}
-      </div>
+      <PointsTable
+        columns={board.tournaments.map((tournament) => ({
+          id: tournament.tournamentId,
+          label: formatDateSafe(tournament.fechaInicio),
+          title: tournament.tournamentName,
+          highlight: tournament.doublePoints,
+        }))}
+        rows={displayRows.map((row, index) => ({
+          id: row.playerId,
+          name: row.playerName,
+          position: standardRank(displayRows, index, (r) => r.totalPoints),
+          total: row.totalPoints,
+          points: row.pointsByTournament,
+        }))}
+        emptyMessage="No hay jugadores para mostrar en esta etapa."
+      />
 
       <Modal
         isOpen={showCopyLinkModal}
         onClose={() => setShowCopyLinkModal(false)}
-        title="Link Copiado"
-        size="medium"
-      >
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '3rem', color: '#27ae60', marginBottom: '1rem' }}>✓</div>
-          <p style={{ marginBottom: '1rem' }}>El link de resultados de etapa fue copiado al portapapeles</p>
-          <button onClick={() => setShowCopyLinkModal(false)} className="btn btn-primary">
-            Cerrar
-          </button>
-        </div>
-      </Modal>
+        title="Link copiado"
+        message="El link de resultados de etapa fue copiado al portapapeles."
+        type="success"
+        confirmText="Cerrar"
+      />
     </div>
   );
 };

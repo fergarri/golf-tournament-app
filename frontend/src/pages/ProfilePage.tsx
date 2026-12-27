@@ -17,7 +17,7 @@ const ROLE_LABELS: Record<string, string> = {
 const clubLabel = (profile: UserProfile) => {
   if (profile.courseName) return profile.courseName;
   if (profile.role === 'ADMIN') return 'Todos los clubes';
-  return '—';
+  return '-';
 };
 
 const ProfilePage = () => {
@@ -94,10 +94,10 @@ const ProfilePage = () => {
                 <Label htmlFor="profile-matricula">Matrícula</Label>
                 <Input
                   id="profile-matricula"
-                  value={profile.matricula || '—'}
+                  value={profile.matricula || '-'}
                   disabled
                 />
-                <p className="text-xs text-slate-500">La matrícula no se puede modificar.</p>
+                <p className="text-base text-pencil-soft">La matrícula no se puede modificar.</p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="profile-role">Rol</Label>
@@ -117,7 +117,7 @@ const ProfilePage = () => {
               </div>
 
               {error && (
-                <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                <div role="alert" className="error-message">
                   {error}
                 </div>
               )}
@@ -128,7 +128,7 @@ const ProfilePage = () => {
             </form>
           ) : (
             error && (
-              <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+              <div role="alert" className="error-message">
                 {error}
               </div>
             )

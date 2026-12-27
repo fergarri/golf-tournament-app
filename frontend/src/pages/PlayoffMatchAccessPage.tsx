@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { tournamentAdminPlayoffMatchService } from '../services/tournamentAdminPlayoffMatchService';
+import AccessCard from '../components/AccessCard';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import Modal from '../components/Modal';
-import '../components/Form.css';
-import './TournamentAccessPage.css';
 
 const PlayoffMatchAccessPage = () => {
   const { code } = useParams<{ code: string }>();
@@ -19,7 +21,7 @@ const PlayoffMatchAccessPage = () => {
     e.preventDefault();
     if (!code) return;
     if (!matricula.trim()) {
-      setError('Por favor ingrese su número de matrícula');
+      setError('Ingresá tu número de matrícula.');
       return;
     }
 
@@ -39,51 +41,42 @@ const PlayoffMatchAccessPage = () => {
   };
 
   return (
-    <div className="tournament-access-container">
-      <div className="access-card">
-        <div className="tournament-header">
-          <h1>Match Play — Playoff</h1>
-          <p className="tournament-course">Código de ronda: {code}</p>
-        </div>
+    <>
+      <AccessCard title="Match Play" subtitle={`Playoff, ronda ${code}`}>
+        <h2 className="text-xl font-bold">Entrá a la tarjeta de tu partido</h2>
+        <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          <div>
+            <Label htmlFor="matricula" className="mb-2 block">Número de matrícula</Label>
+            <Input
+              id="matricula"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              className="h-14 text-xl font-semibold"
+              value={matricula}
+              onChange={(e) => setMatricula(e.target.value)}
+              required
+              autoFocus
+            />
+          </div>
 
-        <div className="access-form">
-          <h2>Acceso al Partido</h2>
-          <p className="access-instruction">
-            Ingresá tu número de matrícula para acceder a la tarjeta de tu partido
-          </p>
+          {error && <p role="alert" className="error-message mb-0">{error}</p>}
 
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="matricula">Número de Matrícula</label>
-              <input
-                id="matricula"
-                type="text"
-                value={matricula}
-                onChange={(e) => setMatricula(e.target.value)}
-                placeholder="Ingresá tu número de matrícula"
-                required
-                autoFocus
-              />
-            </div>
-
-            {error && <div className="error-message">{error}</div>}
-
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Validando...' : 'Acceder al partido'}
-            </button>
-          </form>
-        </div>
-      </div>
+          <Button type="submit" className="h-14 w-full text-lg font-bold" disabled={submitting}>
+            {submitting ? 'Validando...' : 'Ver mi partido'}
+          </Button>
+        </form>
+      </AccessCard>
 
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Error"
+        title="No se pudo abrir el partido"
         message={modalMessage}
         type="error"
         confirmText="Cerrar"
       />
-    </div>
+    </>
   );
 };
 

@@ -3,10 +3,9 @@ import { useParams } from 'react-router-dom';
 import { tournamentAdminStageService } from '../services/tournamentAdminStageService';
 import { TournamentAdminStageBoard, TournamentAdminStageBoardRow } from '../types';
 import { formatDateSafe } from '../utils/dateUtils';
-import { standardRank, computeRowspans } from '../utils/ranking';
-import '../components/Form.css';
-import '../components/Table.css';
-import './TournamentLeaderboardPage.css';
+import { standardRank } from '../utils/ranking';
+import PointsTable from '../components/PointsTable';
+import Tabs from '../components/Tabs';
 
 const PublicTournamentAdminStageBoardPage = () => {
   const { tournamentAdminId, stageId } = useParams<{ tournamentAdminId: string; stageId: string }>();
@@ -68,7 +67,7 @@ const PublicTournamentAdminStageBoardPage = () => {
       <div className="leaderboard-header">
         <div className="tournament-info">
           <h1>{board.stageName}</h1>
-          <span className="final-badge">RESULTADOS DE ETAPA</span>
+          <span className="final-badge">Resultados de etapa</span>
           <div className="tournament-details">
             <span className="detail-item">
               <strong>Fechas:</strong> {board.tournaments.length}
@@ -84,124 +83,39 @@ const PublicTournamentAdminStageBoardPage = () => {
 
       {/* Tabs por categoría + Scratch para CLASICO */}
       {isClasic && board.categoryRows && board.categoryRows.length > 0 && (
-        <div style={{ display: 'flex', gap: '0', marginBottom: '1.5rem', borderBottom: '2px solid #e0e0e0', flexWrap: 'wrap' }}>
-          {board.categoryRows.map(cat => {
-            const tabId = cat.categoryId.toString();
-            const isActive = activeTab === tabId;
-            return (
-              <button
-                key={cat.categoryId}
-                onClick={() => setActiveTab(tabId)}
-                style={{
-                  padding: '0.75rem 1.5rem',
-                  border: 'none',
-                  borderBottom: isActive ? '3px solid #2980b9' : '3px solid transparent',
-                  background: 'none',
-                  cursor: 'pointer',
-                  fontWeight: isActive ? 700 : 400,
-                  color: isActive ? '#2980b9' : '#555',
-                  fontSize: '1rem',
-                }}
-              >
-                {cat.categoryName} ({cat.handicapMin}-{cat.handicapMax})
-              </button>
-            );
-          })}
-          <button
-            onClick={() => setActiveTab('scratch')}
-            style={{
-              padding: '0.75rem 1.5rem',
-              border: 'none',
-              borderBottom: activeTab === 'scratch' ? '3px solid #2980b9' : '3px solid transparent',
-              background: 'none',
-              cursor: 'pointer',
-              fontWeight: activeTab === 'scratch' ? 700 : 400,
-              color: activeTab === 'scratch' ? '#2980b9' : '#555',
-              fontSize: '1rem',
-            }}
-          >
-            Scratch
-          </button>
-        </div>
+        <Tabs
+          tabs={[
+            ...board.categoryRows.map((cat) => ({
+              id: cat.categoryId.toString(),
+              label: `${cat.categoryName} (${cat.handicapMin}-${cat.handicapMax})`,
+            })),
+            { id: 'scratch', label: 'Scratch' },
+          ]}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+        />
       )}
 
-      <div className="leaderboard-container">
-        {(() => {
-          const rowspans = computeRowspans(displayRows, r => r.totalPoints);
-          return (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Jugador</th>
-                    {board.tournaments.map((tournament) => (
-                      <th
-                        key={tournament.tournamentId}
-                        style={{
-                          minWidth: '150px',
-                          textAlign: 'center',
-                          background: tournament.doublePoints ? '#fff2cc' : undefined,
-                        }}
-                        title={tournament.tournamentName}
-                      >
-                        Fecha: {formatDateSafe(tournament.fechaInicio)}
-                      </th>
-                    ))}
-                    <th style={{ textAlign: 'center' }}>Puntos</th>
-                    <th style={{ textAlign: 'center' }}>Posición</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {displayRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={4 + board.tournaments.length} className="empty-row">
-                        No hay jugadores para mostrar en esta etapa
-                      </td>
-                    </tr>
-                  ) : (
-                    displayRows.map((row, index) => {
-                      const span = rowspans[index];
-                      const pos = standardRank(displayRows, index, r => r.totalPoints);
-                      return (
-                        <tr key={row.playerId}>
-                          <td>
-                            <span className="truncated-label" title={row.playerName}>{row.playerName}</span>
-                          </td>
-                          {board.tournaments.map((tournament) => (
-                            <td
-                              key={`${row.playerId}-${tournament.tournamentId}`}
-                              style={{
-                                textAlign: 'center',
-                                background: tournament.doublePoints ? '#fff2cc' : undefined,
-                                fontWeight: tournament.doublePoints ? 700 : 500,
-                              }}
-                            >
-                              {row.pointsByTournament[tournament.tournamentId] ?? 0}
-                            </td>
-                          ))}
-                          <td style={{ textAlign: 'center', fontWeight: 700 }}>{row.totalPoints}</td>
-                          {span > 0 && (
-                            <td
-                              rowSpan={span}
-                              style={{ textAlign: 'center', verticalAlign: 'middle', fontWeight: 600 }}
-                            >
-                              {pos}
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          );
-        })()}
-      </div>
+      <PointsTable
+        columns={board.tournaments.map((tournament) => ({
+          id: tournament.tournamentId,
+          label: formatDateSafe(tournament.fechaInicio),
+          title: tournament.tournamentName,
+          highlight: tournament.doublePoints,
+        }))}
+        rows={displayRows.map((row, index) => ({
+          id: row.playerId,
+          name: row.playerName,
+          position: standardRank(displayRows, index, (r) => r.totalPoints),
+          total: row.totalPoints,
+          points: row.pointsByTournament,
+        }))}
+        emptyMessage="No hay jugadores para mostrar en esta etapa."
+      />
 
       <div className="update-info">
         <span className="live-indicator"></span>
-        <span>Actualizando en tiempo real cada 100 segundos</span>
+        <span>Se actualiza solo cada 100 segundos</span>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
@@ -14,8 +14,8 @@ export interface SortColumn<T> {
 export type Sort = { key: string; direction: 'asc' | 'desc' } | null;
 
 /** Orden compartido entre la lista de celular y la tabla de escritorio. */
-export function useTableSort<T>(data: T[], columns: SortColumn<T>[]) {
-  const [sort, setSort] = useState<Sort>(null);
+export function useTableSort<T>(data: T[], columns: SortColumn<T>[], initialSort: Sort = null) {
+  const [sort, setSort] = useState<Sort>(initialSort);
   const column = sort && columns.find((c) => c.key === sort.key);
 
   const rows =
@@ -39,14 +39,16 @@ export function useTableSort<T>(data: T[], columns: SortColumn<T>[]) {
 }
 
 interface SortSelectProps<T> {
-  id: string;
+  id?: string;
   columns: SortColumn<T>[];
   sort: Sort;
   onChange: (sort: Sort) => void;
   defaultLabel?: string;
 }
 
-export function SortSelect<T>({ id, columns, sort, onChange, defaultLabel = 'Sin ordenar' }: SortSelectProps<T>) {
+export function SortSelect<T>({ id: customId, columns, sort, onChange, defaultLabel = 'Sin ordenar' }: SortSelectProps<T>) {
+  const autoId = useId();
+  const id = customId ?? autoId;
   return (
     <div className="mb-3 flex items-center gap-2">
       <Label htmlFor={id} className="shrink-0 text-base">Ordenar por</Label>

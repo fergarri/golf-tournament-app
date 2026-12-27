@@ -10,9 +10,8 @@ import {
   TournamentAdminPlayoffBracket,
   TournamentAdminPlayoffBracketSlot,
 } from '../types';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
 import './TournamentAdminBracketsPage.css';
+import { Trophy } from 'lucide-react';
 
 const formatPlayerLabel = (name: string, handicapIndex: number | null | undefined) =>
   handicapIndex !== null && handicapIndex !== undefined ? name : name;
@@ -86,7 +85,7 @@ const PublicTournamentAdminBracketsPage = () => {
 
   const tabs: Tab[] = [{ id: 'HCP', label: 'Con HCP' }];
   if (data.scratchApplicable) {
-    tabs.push({ id: 'SCRATCH', label: 'SCRATCH' });
+    tabs.push({ id: 'SCRATCH', label: 'Scratch' });
   }
 
   const bracket = data.brackets.find((b) => b.scoreType === activeTab) ?? null;
@@ -110,16 +109,54 @@ const PublicTournamentAdminBracketsPage = () => {
       .find((r) => r.roundNumber === activeBracket.rounds.length)
       ?.slots.find((s) => s.isWinner);
 
+    const renderRound = (round: TournamentAdminPlayoffBracket['rounds'][number]) => {
+      const isLast = round.roundNumber === activeBracket.rounds.length;
+      const pairs: TournamentAdminPlayoffBracketSlot[][] = [];
+      for (let i = 0; i < round.slots.length; i += 2) {
+        pairs.push(round.slots.slice(i, i + 2));
+      }
+      const session = roundSessions.find((s) => s.roundNumber === round.roundNumber);
+      return (
+        <div key={round.roundNumber} className="bracket-round">
+          <h2 className="bracket-round-title">{round.roundName}</h2>
+          <div className="bracket-round-body">
+            {pairs.map((pair, pairIdx) => {
+              const match = session?.matches.find((m) =>
+                pair.some((s) => s.slotId === m.topSlotId || s.slotId === m.bottomSlotId)
+              );
+              return (
+                <div key={pairIdx} className="bracket-match-group">
+                  <div className={`bracket-match-pair ${!isLast ? 'has-connector' : ''}`}>
+                    {pair.map((slot) => renderSlot(slot, pair))}
+                  </div>
+                  {match && (
+                    <div className={`bracket-match-chip ${match.status === 'FINISHED' ? 'is-finished' : ''}`}>
+                      {match.status === 'FINISHED'
+                        ? `Ganó ${match.winnerPlayerId === match.playerAId ? match.playerAName : match.playerBName}: ${match.resultSummary}`
+                        : match.liveStatusLabel}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    };
+
     return (
       <>
         {championSlot?.playerName && (
           <div className="bracket-champion-panel bracket-champion-panel-top">
-            <span className="trophy">🏆</span>
+            <Trophy className="size-7 shrink-0" aria-hidden="true" />
             <span>Campeón: {championSlot.playerName}</span>
           </div>
         )}
 
-        <div className="bracket-zoom-area">
+        {/* En celular, las rondas una debajo de la otra: se lee sin mover ni ampliar la llave */}
+        <div className="space-y-6 md:hidden">{activeBracket.rounds.map(renderRound)}</div>
+
+        <div className="bracket-zoom-area max-md:hidden!">
           <TransformWrapper
             key={activeBracket.bracketId}
             initialScale={1}
@@ -153,42 +190,7 @@ const PublicTournamentAdminBracketsPage = () => {
                 </div>
                 <TransformComponent wrapperClass="bracket-transform-wrapper" contentClass="bracket-transform-content">
                   <div className="bracket-columns">
-                    {activeBracket.rounds.map((round) => {
-                      const isLast = round.roundNumber === activeBracket.rounds.length;
-                      const pairs: TournamentAdminPlayoffBracketSlot[][] = [];
-                      for (let i = 0; i < round.slots.length; i += 2) {
-                        pairs.push(round.slots.slice(i, i + 2));
-                      }
-                      const session = roundSessions.find((s) => s.roundNumber === round.roundNumber);
-                      return (
-                        <div key={round.roundNumber} className="bracket-round">
-                          <div className="bracket-round-title">{round.roundName}</div>
-                          <div className="bracket-round-body">
-                            {pairs.map((pair, pairIdx) => {
-                              const match = session?.matches.find((m) =>
-                                pair.some((s) => s.slotId === m.topSlotId || s.slotId === m.bottomSlotId)
-                              );
-                              return (
-                                <div key={pairIdx} className="bracket-match-group">
-                                  <div className={`bracket-match-pair ${!isLast ? 'has-connector' : ''}`}>
-                                    {pair.map((slot) => renderSlot(slot, pair))}
-                                  </div>
-                                  {match && (
-                                    <div
-                                      className={`bracket-match-chip ${match.status === 'FINISHED' ? 'is-finished' : ''}`}
-                                    >
-                                      {match.status === 'FINISHED'
-                                        ? `✔ ${match.winnerPlayerId === match.playerAId ? match.playerAName : match.playerBName} — ${match.resultSummary}`
-                                        : match.liveStatusLabel}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
+                    {activeBracket.rounds.map(renderRound)}
                   </div>
                 </TransformComponent>
               </>
@@ -204,22 +206,22 @@ const PublicTournamentAdminBracketsPage = () => {
       <div className="leaderboard-header">
         <div className="header-actions">
           <button type="button" onClick={() => void loadData()} className="btn-refresh" disabled={loading}>
-            ⟳ Actualizar
+            Actualizar
           </button>
         </div>
         <div className="tournament-info">
           <h1>Llaves de Playoff</h1>
-          <span className="final-badge">RESULTADOS PÚBLICOS</span>
+          <span className="final-badge">Resultados públicos</span>
         </div>
       </div>
 
       {error && <div className="error-message">{error}</div>}
 
-      <Tabs tabs={tabs} activeTab={activeTab} onTabChange={(tabId) => setActiveTab(tabId as PlayoffScoreType)} />
+      <Tabs label="Clasificación" tabs={tabs} activeTab={activeTab} onTabChange={(tabId) => setActiveTab(tabId as PlayoffScoreType)} />
 
       {!bracket ? (
         <div className="brackets-generate-panel">
-          <p>Todavía no se generó la llave {activeTab === 'HCP' ? 'Con HCP' : 'SCRATCH'} de este torneo.</p>
+          <p>Todavía no se generó la llave {activeTab === 'HCP' ? 'con HCP' : 'scratch'} de este torneo.</p>
         </div>
       ) : (
         renderBracket(bracket)
@@ -227,7 +229,7 @@ const PublicTournamentAdminBracketsPage = () => {
 
       <div className="update-info">
         <span className="live-indicator"></span>
-        <span>Actualización automática cada 100 segundos</span>
+        <span>Se actualiza solo cada 100 segundos</span>
       </div>
     </div>
   );

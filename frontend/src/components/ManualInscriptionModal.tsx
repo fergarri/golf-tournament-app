@@ -3,7 +3,7 @@ import { Tournament, Player } from '../types';
 import { playerService } from '../services/playerService';
 import { inscriptionService } from '../services/inscriptionService';
 import Modal from './Modal';
-import './ManualInscriptionModal.css';
+import SearchField from './SearchField';
 
 interface ManualInscriptionModalProps {
   isOpen: boolean;
@@ -41,7 +41,7 @@ const ManualInscriptionModal = ({ isOpen, onClose, tournament, onSuccess }: Manu
       setSelectedPlayers(new Set());
       setError('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error loading players');
+      setError(err.response?.data?.message || 'No se pudieron cargar los jugadores');
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ const ManualInscriptionModal = ({ isOpen, onClose, tournament, onSuccess }: Manu
 
   const handleSave = async () => {
     if (selectedPlayers.size === 0) {
-      alert('Please select at least one player');
+      alert('Seleccioná al menos un jugador');
       return;
     }
 
@@ -99,7 +99,7 @@ const ManualInscriptionModal = ({ isOpen, onClose, tournament, onSuccess }: Manu
         inscriptionService.inscribePlayerManual(tournament.id, playerId)
       );
       await Promise.all(promises);
-      alert(`${selectedPlayers.size} player(s) inscribed successfully`);
+      alert(`${selectedPlayers.size} jugador(es) inscripto(s) correctamente`);
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -117,7 +117,7 @@ const ManualInscriptionModal = ({ isOpen, onClose, tournament, onSuccess }: Manu
       size="large"
       footer={
         !loading && (
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+          <div className="form-actions">
             <button type="button" onClick={onClose} className="btn btn-cancel" disabled={saving}>
               Cancelar
             </button>
@@ -139,21 +139,12 @@ const ManualInscriptionModal = ({ isOpen, onClose, tournament, onSuccess }: Manu
         ) : (
           <>
             <div className="inscription-header">
-              <div className="search-box">
-                <div className="search-input-wrapper" style={{ width: '100%' }}>
-                  <input
-                    type="text"
-                    placeholder="Buscar por nombre, matrícula o club..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="search-input"
-                    style={{ paddingRight: '2rem' }}
-                  />
-                  {searchQuery && (
-                    <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-                  )}
-                </div>
-              </div>
+              <SearchField
+                className="md:max-w-none"
+                label="Buscar por nombre, matrícula o club"
+                value={searchQuery}
+                onChange={setSearchQuery}
+              />
               <div className="inscription-stats">
                 <p><strong>Jugadores disponibles:</strong> {availablePlayers.length}</p>
                 <p><strong>Seleccionados:</strong> {selectedPlayers.size}</p>

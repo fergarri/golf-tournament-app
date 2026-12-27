@@ -36,6 +36,7 @@ import PublicTeeSheetPage from './pages/PublicTeeSheetPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import PermissionRoute from './components/PermissionRoute'
 import Layout from './components/Layout'
+import PublicLayout from './components/PublicLayout'
 import ProfilePage from './pages/ProfilePage'
 
 const AccountsRoute = ({ children }: { children: ReactNode }) => {
@@ -75,20 +76,23 @@ function App() {
         </Route>
 
         {/* Public routes come after protected routes */}
-        <Route path="/inscribe/:codigo" element={<PublicInscriptionPage />} />
-        <Route path="/play/:codigo" element={<TournamentAccessPage />} />
+        <Route element={<PublicLayout />}>
+          <Route path="/inscribe/:codigo" element={<PublicInscriptionPage />} />
+          <Route path="/play/:codigo" element={<TournamentAccessPage />} />
+          <Route path="/tournaments/:codigo/leaderboard" element={<LeaderboardPage />} />
+          <Route path="/results/:codigo" element={<PublicLeaderboardPage />} />
+          <Route path="/frutales-results/:codigo" element={<PublicFrutalesLeaderboardPage />} />
+          <Route path="/stage-results/:tournamentAdminId/:stageId" element={<PublicTournamentAdminStageBoardPage />} />
+          <Route path="/playoff-results/:tournamentAdminId" element={<PublicTournamentAdminPlayoffResultsPage />} />
+          <Route path="/playoff-brackets/:tournamentAdminId" element={<PublicTournamentAdminBracketsPage />} />
+          <Route path="/playoff-match/:code" element={<PlayoffMatchAccessPage />} />
+          <Route path="/salidas/:codigo" element={<PublicTeeSheetPage />} />
+          <Route path="/estado-de-cuenta" element={<PublicAccountPage />} />
+        </Route>
+        {/* Las tarjetas ocupan toda la pantalla: tienen su propio encabezado y barra */}
         <Route path="/play/:codigo/scorecard" element={<TournamentScorecardPage />} />
         <Route path="/tournaments/:codigo/scorecard" element={<ScorecardPage />} />
-        <Route path="/tournaments/:codigo/leaderboard" element={<LeaderboardPage />} />
-        <Route path="/results/:codigo" element={<PublicLeaderboardPage />} />
-        <Route path="/frutales-results/:codigo" element={<PublicFrutalesLeaderboardPage />} />
-        <Route path="/stage-results/:tournamentAdminId/:stageId" element={<PublicTournamentAdminStageBoardPage />} />
-        <Route path="/playoff-results/:tournamentAdminId" element={<PublicTournamentAdminPlayoffResultsPage />} />
-        <Route path="/playoff-brackets/:tournamentAdminId" element={<PublicTournamentAdminBracketsPage />} />
-        <Route path="/playoff-match/:code" element={<PlayoffMatchAccessPage />} />
         <Route path="/playoff-match/:code/:matchId/scorecard" element={<PlayoffMatchScorecardPage />} />
-        <Route path="/salidas/:codigo" element={<PublicTeeSheetPage />} />
-        <Route path="/estado-de-cuenta" element={<PublicAccountPage />} />
       </Routes>
     </AuthProvider>
   )

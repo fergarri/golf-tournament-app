@@ -8,8 +8,7 @@ import { tournamentAdminStageService } from '../services/tournamentAdminStageSer
 import { tournamentAdminPlayoffResultService } from '../services/tournamentAdminPlayoffResultService';
 import { TournamentAdminDetail, TournamentAdminStage, TournamentRelationOption } from '../types';
 import { formatDateSafe } from '../utils/dateUtils';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
+import { X } from 'lucide-react';
 
 const TournamentAdminStagesPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -253,7 +252,7 @@ const TournamentAdminStagesPage = () => {
         <h1>Etapas - {adminDetail.nombre}</h1>
         <div className="header-actions">
           <button onClick={() => navigate(`/administration`)} className="btn-back">
-            ← Volver
+            Volver
           </button>
           <button onClick={loadData} className="btn-refresh">
             Actualizar
@@ -283,7 +282,7 @@ const TournamentAdminStagesPage = () => {
           </button>
           <button
             onClick={handleCalculateAll}
-            className="btn-compact btn-compact-primary"
+            className="btn-compact"
             disabled={calculating || stages.length === 0}
             title={stages.length === 0 ? 'No hay etapas creadas' : undefined}
           >
@@ -293,14 +292,14 @@ const TournamentAdminStagesPage = () => {
             onClick={handleCreate}
             className="btn-compact btn-compact-primary"
           >
-            + Crear Etapa
+            Crear Etapa
           </button>
         </div>
       </div>
 
       {error && <div className="error-message">{error}</div>}
       {calcSuccess && (
-        <div className="success-message" style={{ marginBottom: '1rem' }}>
+        <div className="success-message">
           Puntos calculados correctamente para todas las etapas y el Play Off.
         </div>
       )}
@@ -318,7 +317,7 @@ const TournamentAdminStagesPage = () => {
         title={importResultTitle}
         size="medium"
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div className="form-actions">
             <button
               type="button"
               onClick={() => setShowImportResultModal(false)}
@@ -329,7 +328,7 @@ const TournamentAdminStagesPage = () => {
           </div>
         }
       >
-        <p style={{ whiteSpace: 'pre-line' }}>{importResultMessage}</p>
+        <p className="whitespace-pre-line">{importResultMessage}</p>
       </Modal>
 
       <Modal
@@ -341,7 +340,7 @@ const TournamentAdminStagesPage = () => {
         title={editingStage ? 'Editar Etapa' : 'Crear Etapa'}
         size="medium"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+          <div className="form-actions">
             <button
               type="button"
               onClick={() => {
@@ -376,20 +375,12 @@ const TournamentAdminStagesPage = () => {
 
           <div className="form-group">
             <label>Torneos (Fechas) *</label>
-            <div ref={relationInputRef} style={{ position: 'relative', zIndex: showRelationsDropdown ? 2000 : 'auto' }}>
+            <div ref={relationInputRef} className="relative">
               <button
                 type="button"
                 onClick={() => setShowRelationsDropdown(prev => !prev)}
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  border: '2px solid #e0e0e0',
-                  borderRadius: '6px',
-                  fontSize: '1rem',
-                  textAlign: 'left',
-                  background: 'white',
-                  cursor: 'pointer',
-                }}
+                aria-expanded={showRelationsDropdown}
+                className="flex h-12 w-full items-center rounded-md border border-pencil-soft bg-white px-3 text-left text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {relationOptions.filter(o => !o.related).length > 0
                   ? 'Seleccionar fechas...'
@@ -398,17 +389,11 @@ const TournamentAdminStagesPage = () => {
 
               {showRelationsDropdown && createPortal(
                 <div
-                  style={{
-                    ...relationsDropdownStyle,
-                    background: 'white',
-                    border: '1px solid #e0e0e0',
-                    borderRadius: '6px',
-                    overflowY: 'auto',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                  }}
+                  style={relationsDropdownStyle}
+                  className="overflow-y-auto rounded-md border border-line bg-white py-1 text-pencil shadow-lg"
                 >
                   {relationOptions.filter(o => !o.related).length === 0 ? (
-                    <div style={{ padding: '0.75rem', color: '#666' }}>
+                    <div className="p-3 text-pencil-soft">
                       No hay fechas disponibles
                     </div>
                   ) : (
@@ -419,14 +404,7 @@ const TournamentAdminStagesPage = () => {
                           key={option.id}
                           type="button"
                           onClick={() => handleSelectRelatedTournament(option.id)}
-                          style={{
-                            width: '100%',
-                            textAlign: 'left',
-                            padding: '0.65rem 0.75rem',
-                            border: 'none',
-                            background: 'white',
-                            cursor: 'pointer',
-                          }}
+                          className="flex min-h-12 w-full items-center px-4 py-2 text-left text-base hover:bg-mist"
                         >
                           {formatOptionLabel(option)}
                         </button>
@@ -437,38 +415,22 @@ const TournamentAdminStagesPage = () => {
               )}
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.6rem' }}>
+            <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
               {relationOptions
                 .filter(o => o.related)
                 .map(option => (
                   <span
                     key={option.id}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      background: '#eef4ff',
-                      color: '#1f4b99',
-                      border: '1px solid #d8e6ff',
-                      borderRadius: '999px',
-                      padding: '0.2rem 0.6rem',
-                      fontSize: '0.85rem',
-                    }}
+                    className="inline-flex items-center rounded-sm bg-mist pl-3 text-base font-semibold"
                   >
                     {formatOptionLabel(option)}
                     <button
                       type="button"
                       onClick={() => handleRemoveRelatedTournament(option.id)}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        cursor: 'pointer',
-                        color: '#1f4b99',
-                        fontWeight: 700,
-                        lineHeight: 1,
-                      }}
+                      aria-label={`Quitar ${formatOptionLabel(option)}`}
+                      className="flex size-11 items-center justify-center rounded-sm hover:bg-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      ×
+                      <X className="size-5" aria-hidden="true" />
                     </button>
                   </span>
                 ))}

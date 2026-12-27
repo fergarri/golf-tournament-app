@@ -24,11 +24,11 @@ const sizeClasses = {
 };
 
 const typeConfig = {
-  success: { icon: CheckCircle2, iconClass: 'text-emerald-500', bgClass: 'bg-emerald-50' },
-  error: { icon: XCircle, iconClass: 'text-red-500', bgClass: 'bg-red-50' },
-  warning: { icon: AlertTriangle, iconClass: 'text-amber-500', bgClass: 'bg-amber-50' },
-  confirm: { icon: HelpCircle, iconClass: 'text-blue-500', bgClass: 'bg-blue-50' },
-  info: { icon: Info, iconClass: 'text-sky-500', bgClass: 'bg-sky-50' },
+  success: { icon: CheckCircle2, iconClass: 'text-primary', bgClass: 'bg-mist' },
+  error: { icon: XCircle, iconClass: 'text-red-700', bgClass: 'bg-red-50' },
+  warning: { icon: AlertTriangle, iconClass: 'text-amber-700', bgClass: 'bg-amber-50' },
+  confirm: { icon: HelpCircle, iconClass: 'text-fairway', bgClass: 'bg-mist' },
+  info: { icon: Info, iconClass: 'text-fairway', bgClass: 'bg-mist' },
 };
 
 const Modal = ({
@@ -68,7 +68,7 @@ const Modal = ({
       <div className="flex min-h-full items-center justify-center p-4">
         <div
           className={cn(
-            'relative w-full bg-white rounded-xl shadow-xl flex flex-col',
+            'relative w-full bg-white rounded-md shadow-xl text-pencil flex flex-col',
             sizeClasses[size],
             /* Máximo alto = viewport menos padding, el body hace scroll internamente */
             'max-h-[calc(100dvh-2rem)]'
@@ -78,8 +78,8 @@ const Modal = ({
           {children ? (
             /* Custom content mode — header y footer fijos, body scrollable */
             <>
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 flex-shrink-0">
-                <h2 className="text-lg font-semibold text-slate-800">{title}</h2>
+              <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200 flex-shrink-0">
+                <h2 className="min-w-0 break-words text-xl font-extrabold leading-snug">{title}</h2>
                 <button
                   type="button"
                   onClick={onClose}
@@ -89,9 +89,9 @@ const Modal = ({
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="p-6 overflow-y-auto flex-1">{children}</div>
+              <div className="flex-1 overflow-y-auto p-4 text-base sm:p-6">{children}</div>
               {footer && (
-                <div className="px-6 py-4 border-t border-slate-200 flex-shrink-0">
+                <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-slate-200 flex-shrink-0">
                   {footer}
                 </div>
               )}
@@ -102,9 +102,9 @@ const Modal = ({
               <div className={cn('mx-auto w-14 h-14 rounded-full flex items-center justify-center mb-4', config.bgClass)}>
                 <Icon className={cn('h-7 w-7', config.iconClass)} />
               </div>
-              <h2 className="text-lg font-semibold text-slate-800 mb-2">{title}</h2>
-              {message && <p className="text-slate-500 text-sm mb-6">{message}</p>}
-              <div className="flex gap-3 justify-center">
+              <h2 className="mb-2 text-xl font-extrabold leading-snug">{title}</h2>
+              {message && <p className="mb-6 whitespace-pre-line text-lg leading-snug text-pencil-soft">{message}</p>}
+              <div className="flex flex-wrap justify-center gap-3">
                 {type === 'confirm' && (
                   <Button variant="outline" onClick={onClose}>
                     {cancelText}

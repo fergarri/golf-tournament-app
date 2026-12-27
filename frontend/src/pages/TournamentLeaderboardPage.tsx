@@ -29,9 +29,6 @@ import ResultsMessageModal from '../components/ResultsMessageModal';
 import PublicScorecardModal, { PublicScorecardOpenRequest } from '../components/PublicScorecardModal';
 import { formatDateSafe } from '../utils/dateUtils';
 import { buildResultsShareMessage } from '../utils/resultsMessage';
-import '../components/Form.css';
-import './TournamentLeaderboardPage.css';
-import './TournamentScorecardPage.css';
 
 const TournamentLeaderboardPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -812,8 +809,8 @@ const TournamentLeaderboardPage = () => {
           </dl>
         </div>
         <div className="flex shrink-0 gap-3">
-          <ActionMenu items={actionItems} appearance="brand" subject="el torneo" />
-          <ActionMenu items={exportItems} appearance="brand" label="Exportar" />
+          <ActionMenu items={actionItems} subject="el torneo" />
+          <ActionMenu items={exportItems} label="Exportar" />
         </div>
       </header>
 

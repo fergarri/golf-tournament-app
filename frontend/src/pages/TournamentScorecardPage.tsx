@@ -1,14 +1,34 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useLocation } from 'react-router-dom';
+import { Link, useParams, useLocation } from 'react-router-dom';
 import { tournamentService } from '../services/tournamentService';
 import { courseService } from '../services/courseService';
 import { scorecardService } from '../services/scorecardService';
 import { playerService } from '../services/playerService';
 import { Tournament, Hole, Scorecard, Player } from '../types';
+import { Check, Clock, X } from 'lucide-react';
+import {
+  GridHole,
+  SaveStatus,
+  ScorecardBar,
+  ScorecardHeader,
+  ScorecardMessage,
+  ScoreGrid,
+  ScoreInput,
+} from '../components/HoleByHole';
 import Modal from '../components/Modal';
+import ModalActions from '../components/ModalActions';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import { formatDateSafe } from '../utils/dateUtils';
-import { getScoreShapeClassName, getScoreShapeKind } from '../utils/scoreShape';
-import './TournamentScorecardPage.css';
+import { cn } from '@/lib/utils';
+
+/** Comparación entre lo que anotás del jugador marcado y lo que cargó en su propia tarjeta */
+const CONCORDANCE = {
+  MATCH: { label: 'Coincide con su tarjeta', icon: Check, cell: 'bg-emerald-100', color: 'text-emerald-800' },
+  MISMATCH: { label: 'No coincide con su tarjeta', icon: X, cell: 'bg-red-100', color: 'text-red-800' },
+  PENDING: { label: 'Falta que cargue ese hoyo', icon: Clock, cell: 'bg-amber-100', color: 'text-amber-900' },
+};
 
 const TournamentScorecardPage = () => {
   const { codigo } = useParams<{ codigo: string }>();
@@ -23,6 +43,7 @@ const TournamentScorecardPage = () => {
   const [scorecard, setScorecard] = useState<Scorecard | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [selectedTee, setSelectedTee] = useState<any>(null);
   
@@ -57,7 +78,7 @@ const TournamentScorecardPage = () => {
 
   useEffect(() => {
     if (!matricula) {
-      setError('Acceso inválido. Por favor ingrese su número de matrícula.');
+      setError('Volvé a entrar con tu número de matrícula.');
       setLoading(false);
       return;
     }
@@ -263,10 +284,12 @@ const TournamentScorecardPage = () => {
       setSaving(true);
       await scorecardService.updateScorecard(scorecard.id, { holeScores: holeScoresUpdate });
       setLastSaved(new Date());
+      setSaveFailed(false);
       // Refrescar para obtener estadoConcordancia actualizado y mostrar colores
       await refreshScorecard(scorecard.id);
     } catch (err: any) {
       console.error('Error guardando puntuación:', err);
+      setSaveFailed(true);
     } finally {
       setSaving(false);
     }
@@ -283,41 +306,11 @@ const TournamentScorecardPage = () => {
     }
   };
 
-  const getTotalScore = (type: 'propio' | 'marcador') => {
-    return holes.reduce((sum, hole) => {
-      const score = scores[hole.numeroHoyo]?.[type];
-      return sum + (score || 0);
-    }, 0);
-  };
-
-  const getTotalPar = () => {
-    return holes.reduce((sum, hole) => sum + hole.par, 0);
-  };
-
-  const getFrontNinePar = () => {
-    return holes.filter(h => h.numeroHoyo <= 9).reduce((sum, hole) => sum + hole.par, 0);
-  };
-
-  const getBackNinePar = () => {
-    return holes.filter(h => h.numeroHoyo > 9).reduce((sum, hole) => sum + hole.par, 0);
-  };
-
-  const getFrontNineScore = (type: 'propio' | 'marcador') => {
-    return holes.filter(h => h.numeroHoyo <= 9).reduce((sum, hole) => {
-      const score = scores[hole.numeroHoyo]?.[type];
-      return sum + (score || 0);
-    }, 0);
-  };
-
-  const getBackNineScore = (type: 'propio' | 'marcador') => {
-    return holes.filter(h => h.numeroHoyo > 9).reduce((sum, hole) => {
-      const score = scores[hole.numeroHoyo]?.[type];
-      return sum + (score || 0);
-    }, 0);
-  };
+  const sumScores = (holesToSum: Hole[], type: 'propio' | 'marcador') =>
+    holesToSum.reduce((sum, hole) => sum + (scores[hole.numeroHoyo]?.[type] || 0), 0);
 
   const getScoreNeto = () => {
-    const totalPropio = getTotalScore('propio');
+    const totalPropio = sumScores(holes, 'propio');
     if (!totalPropio || !scorecard?.handicapCourse) return null;
 
     const neto = totalPropio - scorecard.handicapCourse;
@@ -335,22 +328,18 @@ const TournamentScorecardPage = () => {
     setModalOpen(true);
   };
 
-  const getMarkerCellClass = (holeNumber: number): string => {
-    if (!scorecard?.markerId) return '';
+  const getConcordance = (holeNumber: number) => {
+    if (!scorecard?.markerId) return null;
     const holeScore = scorecard.holeScores.find(hs => hs.numeroHoyo === holeNumber);
-    if (!holeScore || holeScore.golpesMarcador == null) return '';
-    const estado = holeScore.estadoConcordancia;
-    if (estado === 'MATCH') return 'marker-cell-match';
-    if (estado === 'MISMATCH') return 'marker-cell-mismatch';
-    if (estado === 'PENDING') return 'marker-cell-pending';
-    return '';
+    if (!holeScore || holeScore.golpesMarcador == null) return null;
+    return CONCORDANCE[holeScore.estadoConcordancia as keyof typeof CONCORDANCE] ?? null;
   };
 
   // Marker assignment functions
   const openMarkerModal = () => {
     if (scorecard?.status === 'DELIVERED') {
       setTimeout(() => {
-        showModal('Error', 'No se puede asignar un marcador a una tarjeta entregada', 'error');
+        showModal('Error', 'La tarjeta ya está entregada: no se puede elegir a quién marcar.', 'error');
       }, 100);
       return;
     }
@@ -364,14 +353,14 @@ const TournamentScorecardPage = () => {
   const handleMarkerLabelClick = () => {
     if (scorecard?.status === 'DELIVERED') {
       setTimeout(() => {
-        showModal('Error', 'No se puede modificar el marcador en una tarjeta entregada', 'error');
+        showModal('Error', 'La tarjeta ya está entregada: no se puede cambiar a quién marcás.', 'error');
       }, 100);
       return;
     }
     if (scorecard?.markerId && scorecard.markerName) {
       showModal(
-        'Quitar marcador',
-        `¿Desea eliminar a ${scorecard.markerName} del control de golpes?`,
+        'Cambiar jugador',
+        `¿Querés dejar de marcar a ${scorecard.markerName}? Después vas a poder elegir a otro jugador.`,
         'confirm',
         () => {
           void confirmClearMarker();
@@ -407,7 +396,7 @@ const TournamentScorecardPage = () => {
       const msg =
         err.response?.data?.message ||
         (typeof err.response?.data === 'string' ? err.response.data : null) ||
-        'Error al quitar el marcador';
+        'Error al quitar el jugador que marcás';
       setTimeout(() => showModal('Error', msg, 'error'), 200);
     }
   };
@@ -416,7 +405,7 @@ const TournamentScorecardPage = () => {
     if (!markerMatricula.trim()) {
       setMarkerModalOpen(false);
       setTimeout(() => {
-        showModal('Error', 'Por favor ingrese un número de matrícula', 'error');
+        showModal('Error', 'Ingresá un número de matrícula.', 'error');
       }, 200);
       return;
     }
@@ -430,7 +419,7 @@ const TournamentScorecardPage = () => {
         setMarkerModalOpen(false);
         setSearchingMarker(false);
         setTimeout(() => {
-          showModal('Error', 'No se puede marcar a uno mismo', 'error');
+          showModal('Error', 'No podés marcarte a vos mismo.', 'error');
         }, 200);
         return;
       }
@@ -470,13 +459,13 @@ const TournamentScorecardPage = () => {
       setMarkerModalOpen(false);
       setMarkerAssignmentError(null);
       setTimeout(() => {
-        showModal('Success', `${markerFound.apellido} ha sido asignado como tu marcador`, 'success');
+        showModal('Listo', `Vas a marcar los golpes de ${markerFound.nombre} ${markerFound.apellido}.`, 'success');
       }, 200);
     } catch (err: any) {
       const msg =
         err.response?.data?.message ||
         (typeof err.response?.data === 'string' ? err.response.data : null) ||
-        'Error al asignar el marcador';
+        'Error al asignar el jugador que marcás';
       setMarkerAssignmentError(msg);
     } finally {
       setAssigningMarker(false);
@@ -516,8 +505,8 @@ const TournamentScorecardPage = () => {
       }
       
       showModal(
-        'Exitos!',
-        'Tarjeta enviada correctamente!',
+        'Tarjeta entregada',
+        'Tu tarjeta se entregó correctamente.',
         'success'
       );
       
@@ -526,7 +515,7 @@ const TournamentScorecardPage = () => {
     } catch (err: any) {
       showModal(
         'Error',
-        err.response?.data?.message || 'Error entregando tarjeta. Por favor intente nuevamente.',
+        err.response?.data?.message || 'No se pudo entregar la tarjeta. Intentá de nuevo.',
         'error'
       );
     } finally {
@@ -539,8 +528,8 @@ const TournamentScorecardPage = () => {
     
     // Mostrar modal de confirmación
     showModal(
-      'Confirmar Cancelación',
-      '¿Está seguro que desea cancelar su tarjeta? Si confirma podrá perjudicar a su marcador.',
+      'Levantar bola',
+      'Se va a cancelar tu tarjeta y puede perjudicar a tu marcador. ¿Querés levantar la bola?',
       'confirm',
       async () => {
         try {
@@ -552,12 +541,12 @@ const TournamentScorecardPage = () => {
             localStorage.removeItem(storageKey);
           }
 
-          showModal('Éxito', 'Tarjeta cancelada correctamente', 'success');
+          showModal('Tarjeta cancelada', 'Levantaste la bola. Tu tarjeta quedó cancelada.', 'success');
           await loadData();
         } catch (err: any) {
           showModal(
             'Error',
-            err.response?.data?.message || 'Error cancelando tarjeta. Por favor intente nuevamente.',
+            err.response?.data?.message || 'No se pudo cancelar la tarjeta. Intentá de nuevo.',
             'error'
           );
         }
@@ -569,7 +558,7 @@ const TournamentScorecardPage = () => {
     if (!scorecard) {
       showModal(
         'Error',
-        'Tarjeta no cargada. Por favor intente recargando la página.',
+        'La tarjeta no se cargó. Recargá la página.',
         'error'
       );
       return;
@@ -582,7 +571,7 @@ const TournamentScorecardPage = () => {
     if (!hasAllScores) {
       showModal(
         'Tarjeta incompleta',
-        'Por favor complete todos sus hoyos antes de enviar la tarjeta',
+        'Completá tus golpes en todos los hoyos antes de entregar la tarjeta.',
         'warning'
       );
       return;
@@ -602,272 +591,220 @@ const TournamentScorecardPage = () => {
     }
 
     showModal(
-      'Confirmar Envío',
-      '¿Seguro que desea enviar su tarjeta? No podrá editarla después de la entrega.',
+      'Entregar tarjeta',
+      '¿Querés entregar tu tarjeta? Después no vas a poder modificarla.',
       'confirm',
       deliverScorecardAction
     );
   };
 
-  if (loading) {
-    return (
-      <div className="scorecard-container">
-        <div className="loading">Cargando tarjeta...</div>
-      </div>
-    );
-  }
+  if (loading) return <ScorecardMessage>Cargando tarjeta...</ScorecardMessage>;
 
   if (error || !tournament) {
     return (
-      <div className="scorecard-container">
-        <div className="error-card">
-          <h2>Error</h2>
-          <p>{error || 'Torneo no encontrado'}</p>
-        </div>
-      </div>
+      <ScorecardMessage title="No se puede mostrar la tarjeta">
+        <p>{error || 'Torneo no encontrado'}</p>
+        {codigo && (
+          <Button asChild className="mt-5 w-full">
+            <Link to={`/play/${codigo}`}>Ingresar matrícula</Link>
+          </Button>
+        )}
+      </ScorecardMessage>
     );
   }
 
-  const totalPropio = getTotalScore('propio');
-  const totalMarcador = getTotalScore('marcador');
-  const totalPar = getTotalPar();
+  const isDelivered = scorecard?.status === 'DELIVERED';
+  const isCancelled = scorecard?.status === 'CANCELLED';
+  const totalPropio = sumScores(holes, 'propio');
+  const totalPar = holes.reduce((sum, hole) => sum + hole.par, 0);
   const scoreNeto = getScoreNeto();
-  const hasBackNine = holes.some(h => h.numeroHoyo > 9);
+  const toPar = scoreNeto === null ? null : scoreNeto - totalPar;
   const selectedTeeId = scorecard?.teeId
     || (player?.sexo === 'F' ? tournament.teeFemeninoId : tournament.teeMasculinoId);
+  const gridHoles: GridHole[] = holes.map((hole) => ({
+    key: hole.numeroHoyo,
+    number: hole.numeroHoyo,
+    par: hole.par,
+    handicap: hole.handicap,
+    distance: selectedTeeId ? hole.distancesByTee?.[selectedTeeId] : null,
+  }));
+  const backNine = gridHoles.filter((hole) => hole.number > 9);
+  const groups =
+    backNine.length > 0
+      ? [
+          { title: 'Ida', holes: gridHoles.filter((hole) => hole.number <= 9) },
+          { title: 'Vuelta', holes: backNine },
+        ]
+      : [{ title: 'Ida', holes: gridHoles }];
+  const sumRow = (type: 'propio' | 'marcador') => (rowHoles: GridHole[]) =>
+    rowHoles.reduce((sum, hole) => sum + (scores[hole.number]?.[type] || 0), 0) || '-';
+  const playerName = scorecard?.playerName || (player ? `${player.nombre} ${player.apellido}` : 'Jugador');
+  const markedName = scorecard?.markerName;
+
+  const saveOnBlur = () => {
+    if (scorecard && !isDelivered) void saveAllScoresToBackend();
+  };
+
+  const renderOwnScore = (hole: GridHole) => (
+    <ScoreInput
+      value={scores[hole.number]?.propio}
+      par={hole.par}
+      onChange={(value) => updateScore(hole.number, 'propio', value)}
+      onBlur={saveOnBlur}
+      disabled={isDelivered}
+      aria-label={`Tus golpes en el hoyo ${hole.number}`}
+    />
+  );
+
+  const renderMarkedScore = (hole: GridHole) => {
+    const concordance = getConcordance(hole.number);
+    const ConcordanceIcon = concordance?.icon;
+    return (
+      <>
+        <ScoreInput
+          value={scores[hole.number]?.marcador}
+          par={hole.par}
+          shapeColor="neutral"
+          onChange={(value) => updateScore(hole.number, 'marcador', value)}
+          onBlur={saveOnBlur}
+          disabled={isDelivered}
+          aria-label={`Golpes de ${markedName || 'el jugador que marcás'} en el hoyo ${hole.number}`}
+        />
+        {/* El lugar se reserva siempre para que la fila no salte al comparar */}
+        <span className="mt-1.5 flex h-5 items-center justify-center" title={concordance?.label}>
+          {concordance && ConcordanceIcon && (
+            <>
+              <ConcordanceIcon className={cn('size-5', concordance.color)} strokeWidth={3} aria-hidden="true" />
+              <span className="sr-only">{concordance.label}</span>
+            </>
+          )}
+        </span>
+      </>
+    );
+  };
 
   return (
-    <div className="scorecard-container">
-      <div className="scorecard-header">
-        <h1>Torneo: {tournament.nombre}</h1>
-        <p className="course-name">
-          <span style={{ fontWeight: 'bold', color: '#000000' }}>Campo:</span> {tournament.courseName}
-        </p>
-        <p className="tournament-date">
-          <span style={{ fontWeight: 'bold', color: '#000000' }}>Fecha:</span> {formatDateSafe(tournament.fechaInicio)}
-        </p>
-        <p className="player-name">
-          <span style={{ fontWeight: 'bold', color: '#000000' }}>Jugador:</span> {player?.nombre} {player?.apellido}
-        </p>
-        <p className="player-matricula">
-          <span style={{ fontWeight: 'bold', color: '#000000' }}>Matrícula:</span> {matricula}
-        </p>
-        <p className="player-matricula">
-          <strong><span style={{ fontWeight: 'bold', color: '#000000' }}>Handicap I.:</span> {player?.handicapIndex ?? '-'}</strong>
-        </p>
-        <p className="player-matricula">
-          <strong><span style={{ fontWeight: 'bold', color: '#000000' }}>Handicap C.:</span> {scorecard?.handicapCourse ?? '-'}</strong>
-        </p>
-        {scorecard?.status === 'DELIVERED' && (
-          <div className="delivered-badge">
-            Tarjeta entregada ✓
-          </div>
+    <div className="min-h-dvh bg-slate-50 pb-32 text-pencil">
+      <ScorecardHeader
+        title={tournament.nombre}
+        subtitle={`${tournament.courseName}, ${formatDateSafe(tournament.fechaInicio)}`}
+      >
+        <p className="mt-4 break-words text-xl font-bold leading-snug">{playerName}</p>
+        <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-base tabular-nums [&_dd]:font-bold [&_div]:flex [&_div]:gap-1.5 [&_dt]:text-emerald-100">
+          <div><dt>Matrícula</dt><dd>{matricula}</dd></div>
+          <div><dt>HCP Index</dt><dd>{player?.handicapIndex ?? '-'}</dd></div>
+          <div><dt>HCP Course</dt><dd>{scorecard?.handicapCourse ?? '-'}</dd></div>
+          {selectedTee && (
+            <div><dt>Tee</dt><dd>{selectedTee.nombre}{selectedTee.grupo ? ` - ${selectedTee.grupo}` : ''}</dd></div>
+          )}
+        </dl>
+      </ScorecardHeader>
+
+      <main className="mx-auto max-w-[94rem] px-3 py-4 sm:px-6">
+        {(isDelivered || isCancelled) && (
+          <p className="mb-4 flex items-center gap-2 rounded-md border border-line bg-white px-4 py-3 text-lg font-bold">
+            {isDelivered ? <Check className="size-6 shrink-0 text-primary" aria-hidden="true" /> : <X className="size-6 shrink-0 text-red-700" aria-hidden="true" />}
+            {isDelivered ? 'Tarjeta entregada' : 'Tarjeta cancelada: levantaste la bola'}
+          </p>
         )}
-        {scorecard?.status !== 'DELIVERED' && (
-          <div className="auto-save-indicator">
-            {saving ? (
-              <span className="saving">Guardando...</span>
-            ) : lastSaved ? (
-              <span className="saved">Saved at {lastSaved.toLocaleTimeString()}</span>
+
+        {saveFailed && (
+          <p role="alert" className="error-message">
+            Los últimos golpes no se guardaron. Revisá la conexión y volvé a cargar el último hoyo.
+          </p>
+        )}
+
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-md border border-line bg-white p-4">
+          <p className="min-w-0 break-words text-base leading-snug">
+            {markedName ? (
+              <>
+                <span className="text-pencil-soft">Marcás a</span>
+                <strong className="block text-lg leading-snug">{markedName}</strong>
+              </>
+            ) : isDelivered ? (
+              'No marcaste a ningún jugador.'
             ) : (
-              <span className="auto-save">Auto-guardado activado</span>
+              'Elegí al jugador que vas a marcar.'
             )}
+          </p>
+          {!isDelivered && (
+            <Button
+              type="button"
+              variant={markedName ? 'outline' : 'default'}
+              className="shrink-0 px-4"
+              onClick={handleMarkerLabelClick}
+            >
+              {markedName ? 'Cambiar' : 'Elegir jugador'}
+            </Button>
+          )}
+        </div>
+
+        <ScoreGrid
+          groups={groups}
+          startKey={gridHoles.find((hole) => !scores[hole.number]?.propio)?.key}
+          rows={[
+            { key: 'propio', label: 'Vos', renderCell: renderOwnScore, total: sumRow('propio') },
+            {
+              key: 'marcador',
+              label: markedName || 'Marcás a',
+              renderCell: renderMarkedScore,
+              cellClassName: (hole) => getConcordance(hole.number)?.cell,
+              total: sumRow('marcador'),
+            },
+          ]}
+        />
+
+        {scorecard?.markerId && (
+          <ul className="mt-4 flex flex-col gap-2 text-base sm:flex-row sm:flex-wrap sm:gap-x-6">
+            {Object.values(CONCORDANCE).map(({ label, icon: Icon, cell, color }) => (
+              <li key={label} className="flex items-center gap-2">
+                <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-sm', cell)}>
+                  <Icon className={cn('size-4', color)} strokeWidth={3} aria-hidden="true" />
+                </span>
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Lejos de "Entregar tarjeta" para que no se toque por error */}
+        {!isDelivered && !isCancelled && (
+          <div className="mt-8 border-t border-line pt-4">
+            <p className="mb-3 text-base text-pencil-soft">Si no vas a terminar la vuelta, podés cancelar tu tarjeta.</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full border-red-700 text-red-700 hover:bg-red-50 hover:text-red-800 sm:w-auto"
+              onClick={handleCancelScorecard}
+            >
+              Levantar bola
+            </Button>
           </div>
         )}
-      </div>
+      </main>
 
-      <div className="scorecard-wrapper">
-        <div className="scorecard-table-container">
-          <table className="scorecard-table">
-            <thead>
-              <tr className="header-row">
-                <th className="sticky-col">{selectedTee ? `${selectedTee.nombre} ${selectedTee.grupo ? `- ${selectedTee.grupo}` : ''}` : 'Tee'}</th>
-                {holes.filter(h => h.numeroHoyo <= 9).map((hole) => (
-                    <td key={hole.numeroHoyo} className="distance-cell">
-                      {(selectedTeeId ? hole.distancesByTee?.[selectedTeeId] : null) || '-'}
-                    </td>
-                  ))}
-                  {hasBackNine && <td className="subtotal-cell distance-cell"></td>}
-                  {hasBackNine && holes.filter(h => h.numeroHoyo > 9).map((hole) => (
-                    <td key={hole.numeroHoyo} className="distance-cell">
-                      {(selectedTeeId ? hole.distancesByTee?.[selectedTeeId] : null) || '-'}
-                    </td>
-                  ))}
-                {hasBackNine && <th className="subtotal-col distance-cell"></th>}
-                <th className="total-col"></th>
-                <th className="total-col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {/* Fila 1: HCP */}
-              <tr className="handicap-row">
-                <td className="sticky-col label-cell">HCP</td>
-                {holes.filter(h => h.numeroHoyo <= 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className="hcp-cell">{hole.handicap}</td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell hcp-cell"></td>}
-                {hasBackNine && holes.filter(h => h.numeroHoyo > 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className="hcp-cell">{hole.handicap}</td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell hcp-cell"></td>}
-                <td></td>
-                <td></td>
-              </tr>
-              {/* Fila 2: PAR */}
-              <tr className="par-row">
-                <td className="sticky-col label-cell">PAR</td>
-                {holes.filter(h => h.numeroHoyo <= 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className="par-cell">{hole.par}</td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell par-cell">{getFrontNinePar()}</td>}
-                {hasBackNine && holes.filter(h => h.numeroHoyo > 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className="par-cell">{hole.par}</td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell par-cell">{getBackNinePar()}</td>}
-                <td className="total-cell final-total-cell">{totalPar}</td>
-                <td className="total-cell final-total-cell"></td>
-              </tr>
-              {/* Fila 3: HOYO */}
-              <tr className="hoyo-row">
-                <td className="sticky-col label-cell">HOYO</td>
-                {holes.filter(h => h.numeroHoyo <= 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className="hoyo-cell">{hole.numeroHoyo}</td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell hoyo-cell">IDA</td>}
-                {hasBackNine && holes.filter(h => h.numeroHoyo > 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className="hoyo-cell">{hole.numeroHoyo}</td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell hoyo-cell">VTA</td>}
-                <td className="total-cell final-total-cell">GROSS</td>
-                <td className="total-cell final-total-cell">NETO</td>
-              </tr>
-              {/* Fila 4: golpes del jugador */}
-              <tr className="score-row player-row">
-                <td className="sticky-col label-cell player-label">
-                  {scorecard?.playerName || (player ? `${player.nombre} ${player.apellido}` : 'Jugador')}
-                </td>
-                {holes.filter(h => h.numeroHoyo <= 9).map((hole) => (
-                  <td key={hole.numeroHoyo}>
-                    <input
-                      type="number"
-                      min="1"
-                      max="15"
-                      value={scores[hole.numeroHoyo]?.propio || ''}
-                      onChange={(e) => updateScore(hole.numeroHoyo, 'propio', e.target.value)}
-                      onBlur={() => { if (scorecard && scorecard.status !== 'DELIVERED') void saveAllScoresToBackend(); }}
-                      className={`score-input ${getScoreShapeClassName(getScoreShapeKind(scores[hole.numeroHoyo]?.propio, hole.par), 'semantic')}`}
-                      placeholder="-"
-                      disabled={scorecard?.status === 'DELIVERED' || false}
-                    />
-                  </td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell score-total">{getFrontNineScore('propio') || '-'}</td>}
-                {hasBackNine && holes.filter(h => h.numeroHoyo > 9).map((hole) => (
-                  <td key={hole.numeroHoyo}>
-                    <input
-                      type="number"
-                      min="1"
-                      max="15"
-                      value={scores[hole.numeroHoyo]?.propio || ''}
-                      onChange={(e) => updateScore(hole.numeroHoyo, 'propio', e.target.value)}
-                      onBlur={() => { if (scorecard && scorecard.status !== 'DELIVERED') void saveAllScoresToBackend(); }}
-                      className={`score-input ${getScoreShapeClassName(getScoreShapeKind(scores[hole.numeroHoyo]?.propio, hole.par), 'semantic')}`}
-                      placeholder="-"
-                      disabled={scorecard?.status === 'DELIVERED' || false}
-                    />
-                  </td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell score-total">{getBackNineScore('propio') || '-'}</td>}
-                <td className="total-cell score-total">{totalPropio || '-'}</td>
-                <td className="total-cell score-total neto-cell">
-                  {getScoreNeto() !== null ? getScoreNeto() : '-'}
-                </td>
-              </tr>
-              {/* Fila 5: MARCADOR */}
-              <tr className="score-row marker-row">
-                <td 
-                  className="sticky-col label-cell marker-label clickable"
-                  onClick={handleMarkerLabelClick}
-                  style={{ cursor: 'pointer' }}
-                  title={scorecard?.markerName ? 'Cambiar o quitar jugador a marcar' : 'Asignar jugador a marcar'}
-                >
-                  {scorecard?.markerName ? scorecard.markerName : 'MARCAR A...'}
-                </td>
-                {holes.filter(h => h.numeroHoyo <= 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className={getMarkerCellClass(hole.numeroHoyo)}>
-                    <input
-                      type="number"
-                      min="1"
-                      max="15"
-                      value={scores[hole.numeroHoyo]?.marcador || ''}
-                      onChange={(e) => updateScore(hole.numeroHoyo, 'marcador', e.target.value)}
-                      onBlur={() => { if (scorecard && scorecard.status !== 'DELIVERED') void saveAllScoresToBackend(); }}
-                      className={`score-input ${getScoreShapeClassName(getScoreShapeKind(scores[hole.numeroHoyo]?.marcador, hole.par), 'neutral')}`}
-                      placeholder="-"
-                      disabled={scorecard?.status === 'DELIVERED' || false}
-                    />
-                  </td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell score-total">{getFrontNineScore('marcador') || '-'}</td>}
-                {hasBackNine && holes.filter(h => h.numeroHoyo > 9).map((hole) => (
-                  <td key={hole.numeroHoyo} className={getMarkerCellClass(hole.numeroHoyo)}>
-                    <input
-                      type="number"
-                      min="1"
-                      max="15"
-                      value={scores[hole.numeroHoyo]?.marcador || ''}
-                      onChange={(e) => updateScore(hole.numeroHoyo, 'marcador', e.target.value)}
-                      onBlur={() => { if (scorecard && scorecard.status !== 'DELIVERED') void saveAllScoresToBackend(); }}
-                      className={`score-input ${getScoreShapeClassName(getScoreShapeKind(scores[hole.numeroHoyo]?.marcador, hole.par), 'neutral')}`}
-                      placeholder="-"
-                      disabled={scorecard?.status === 'DELIVERED' || false}
-                    />
-                  </td>
-                ))}
-                {hasBackNine && <td className="subtotal-cell score-total">{getBackNineScore('marcador') || '-'}</td>}
-                <td className="total-cell score-total">{totalMarcador || '-'}</td>
-                <td></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="scorecard-actions">
-        <div className="score-summary">
-          <div className="summary-item">
-            <span>Score Gross:</span>
-            <strong>{totalPropio || '-'}</strong>
-          </div>
-          <div className="summary-item">
-            <span>Score Neto:</span>
-            <strong className="neto-score">{getScoreNeto() !== null ? getScoreNeto() : '-'}</strong>
-          </div>
-          <div className="summary-item summary-item-para-par">
-            <span>Para Par:</span>
-            <strong className={scoreNeto !== null && scoreNeto > totalPar ? 'over-par' : scoreNeto !== null && scoreNeto < totalPar ? 'under-par' : ''}>
-              {scoreNeto !== null ? (scoreNeto === totalPar ? 'E' : scoreNeto > totalPar ? `+${scoreNeto - totalPar}` : `${scoreNeto - totalPar}`) : '-'}
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      <div className="scorecard-floating-actions">
-        <button
-          onClick={handleCancelScorecard}
-          className="btn btn-cancel btn-floating"
-          disabled={scorecard?.status === 'DELIVERED' || scorecard?.status === 'CANCELLED' || false}
-        >
-          {scorecard?.status === 'DELIVERED' ? 'Ya entregada' : scorecard?.status === 'CANCELLED' ? 'Cancelada' : 'Levantar Bola'}
-        </button>
-        <button
-          onClick={handleDeliverScorecard}
-          className="btn btn-deliver btn-floating"
-          disabled={scorecard?.status === 'DELIVERED' || scorecard?.status === 'CANCELLED' || false}
-        >
-          {scorecard?.status === 'DELIVERED' ? 'Ya entregada' : scorecard?.status === 'CANCELLED' ? 'Cancelada' : 'Entregar tarjeta'}
-        </button>
-      </div>
+      <ScorecardBar
+        action={
+          !isDelivered && !isCancelled && (
+            <Button
+              type="button"
+              className="h-14 shrink-0 bg-tee px-5 text-lg font-bold leading-tight text-pencil hover:bg-white focus-visible:ring-white focus-visible:ring-offset-fairway"
+              onClick={handleDeliverScorecard}
+            >
+              Entregar<span className="hidden sm:inline"> tarjeta</span>
+            </Button>
+          )
+        }
+      >
+        <dl className="flex gap-4 tabular-nums [&_dd]:text-2xl [&_dd]:font-extrabold [&_dd]:leading-tight [&_dt]:text-base [&_dt]:leading-tight [&_dt]:text-emerald-100">
+          <div><dt>Gross</dt><dd>{totalPropio || '-'}</dd></div>
+          <div><dt>Neto</dt><dd>{scoreNeto ?? '-'}</dd></div>
+          <div><dt>Al par</dt><dd>{toPar === null ? '-' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : toPar}</dd></div>
+        </dl>
+        {!isDelivered && !isCancelled && (
+          <SaveStatus state={saving ? 'saving' : saveFailed ? 'error' : 'idle'} lastSaved={lastSaved} />
+        )}
+      </ScorecardBar>
 
       <Modal
         isOpen={modalOpen}
@@ -876,151 +813,51 @@ const TournamentScorecardPage = () => {
         title={modalConfig.title}
         message={modalConfig.message}
         type={modalConfig.type}
-        confirmText={modalConfig.type === 'confirm' ? 'Confirmar' : 'OK'}
-        cancelText="Cancelar"
+        confirmText={modalConfig.type === 'confirm' ? modalConfig.title : 'Cerrar'}
+        cancelText="Volver"
       />
 
-      {/* Marker Assignment Modal */}
       <Modal
         isOpen={markerModalOpen}
         onClose={cancelMarkerAssignment}
-        title={markerStep === 'search' ? 'Asignar Marcador' : 'Confirmar Marcador'}
+        title={markerStep === 'search' ? '¿A quién vas a marcar?' : 'Confirmar jugador'}
         size="medium"
+        footer={
+          <ModalActions
+            onCancel={cancelMarkerAssignment}
+            onConfirm={markerStep === 'search' ? searchMarkerByMatricula : confirmMarkerAssignment}
+            confirmLabel={markerStep === 'search' ? 'Buscar' : 'Marcar a este jugador'}
+            loading={markerStep === 'search' ? searchingMarker : assigningMarker}
+            loadingLabel={markerStep === 'search' ? 'Buscando...' : 'Guardando...'}
+          />
+        }
       >
         {markerStep === 'search' ? (
-          <div style={{ padding: '1rem 0' }}>
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label 
-                htmlFor="markerMatricula" 
-                style={{ 
-                  display: 'block', 
-                  marginBottom: '0.5rem',
-                  fontWeight: 600,
-                  color: '#2c3e50'
-                }}
-              >
-                Número de Matrícula del Marcador
-              </label>
-              <input
-                id="markerMatricula"
-                type="text"
-                value={markerMatricula}
-                onChange={(e) => setMarkerMatricula(e.target.value)}
-                placeholder="Matrícula Marcador"
-                onKeyPress={(e) => e.key === 'Enter' && searchMarkerByMatricula()}
-                autoFocus
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  fontSize: '1rem',
-                  border: '2px solid #dee2e6',
-                  borderRadius: '8px',
-                  outline: 'none',
-                  transition: 'border-color 0.2s'
-                }}
-                onFocus={(e) => e.target.style.borderColor = '#3498db'}
-                onBlur={(e) => e.target.style.borderColor = '#dee2e6'}
-              />
-            </div>
-            <button
-              onClick={searchMarkerByMatricula}
-              disabled={searchingMarker}
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                background: 'linear-gradient(135deg, #3498db 0%, #2980b9 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                fontSize: '1rem',
-                fontWeight: 600,
-                cursor: searchingMarker ? 'not-allowed' : 'pointer',
-                opacity: searchingMarker ? 0.7 : 1,
-                transition: 'all 0.2s'
-              }}
-            >
-              {searchingMarker ? 'Buscando...' : 'Buscar'}
-            </button>
-          </div>
+          <>
+            <Label htmlFor="markerMatricula" className="mb-2 block">Matrícula del jugador</Label>
+            <Input
+              id="markerMatricula"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={markerMatricula}
+              onChange={(e) => setMarkerMatricula(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && searchMarkerByMatricula()}
+              autoFocus
+            />
+          </>
         ) : (
-          <div style={{ padding: '1rem 0', textAlign: 'center' }}>
-            <div style={{ 
-              fontSize: '3rem', 
-              color: '#3498db', 
-              marginBottom: '1rem' 
-            }}>
-              👤
-            </div>
-            <p style={{ 
-              fontSize: '1.1rem', 
-              color: '#2c3e50',
-              marginBottom: markerAssignmentError ? '1rem' : '2rem',
-              lineHeight: 1.6
-            }}>
-              Confirmar jugador <strong>{markerFound?.nombre} {markerFound?.apellido}</strong> como tu marcador?
+          <>
+            <p className="text-lg leading-snug">
+              Vas a anotar los golpes de{' '}
+              <strong>{markerFound?.nombre} {markerFound?.apellido}</strong>, matrícula {markerFound?.matricula}.
             </p>
             {markerAssignmentError && (
-              <div
-                role="alert"
-                style={{
-                  marginBottom: '1.25rem',
-                  padding: '0.75rem 1rem',
-                  backgroundColor: '#f8d7da',
-                  color: '#721c24',
-                  borderRadius: '8px',
-                  fontSize: '0.95rem',
-                  lineHeight: 1.5,
-                  textAlign: 'left',
-                }}
-              >
+              <p role="alert" className="mt-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-red-800">
                 {markerAssignmentError}
-              </div>
+              </p>
             )}
-            <div style={{ 
-              display: 'flex', 
-              gap: '0.75rem',
-              justifyContent: 'center'
-            }}>
-              <button
-                onClick={cancelMarkerAssignment}
-                disabled={assigningMarker}
-                style={{
-                  padding: '0.75rem 2rem',
-                  backgroundColor: '#ecf0f1',
-                  color: '#5a6c7d',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontSize: '1rem',
-                  fontWeight: 600,
-                  cursor: assigningMarker ? 'not-allowed' : 'pointer',
-                  minWidth: '120px',
-                  transition: 'all 0.2s',
-                  opacity: assigningMarker ? 0.7 : 1,
-                }}
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={confirmMarkerAssignment}
-                disabled={assigningMarker}
-                style={{
-                  padding: '0.75rem 2rem',
-                  background: 'linear-gradient(135deg, #3498db 0%, #2980b9 100%)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontSize: '1rem',
-                  fontWeight: 600,
-                  cursor: assigningMarker ? 'not-allowed' : 'pointer',
-                  minWidth: '120px',
-                  transition: 'all 0.2s',
-                  opacity: assigningMarker ? 0.75 : 1,
-                }}
-              >
-                {assigningMarker ? 'Guardando…' : 'Confirmar'}
-              </button>
-            </div>
-          </div>
+          </>
         )}
       </Modal>
     </div>

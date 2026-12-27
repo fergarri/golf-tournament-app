@@ -5,9 +5,14 @@ import { playerService } from '../services/playerService';
 import { scorecardService } from '../services/scorecardService';
 import { courseService } from '../services/courseService';
 import { Tournament, Player, CourseTee } from '../types';
+import AccessCard from '../components/AccessCard';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import Modal from '../components/Modal';
+import ModalActions from '../components/ModalActions';
+import { Select } from '../components/ui/select';
 import { formatDateSafe } from '../utils/dateUtils';
-import './TournamentAccessPage.css';
 
 const TournamentAccessPage = () => {
   const { codigo } = useParams<{ codigo: string }>();
@@ -62,7 +67,7 @@ const TournamentAccessPage = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!matricula.trim()) {
-      setError('Por favor ingrese su número de matrícula');
+      setError('Ingresá tu número de matrícula.');
       return;
     }
 
@@ -81,7 +86,7 @@ const TournamentAccessPage = () => {
       }
 
       if (requiresHoles && !selectedHoles) {
-        setError('Debe seleccionar la cantidad de hoyos a jugar.');
+        setError('Elegí la cantidad de hoyos a jugar.');
         return;
       }
 
@@ -109,13 +114,13 @@ const TournamentAccessPage = () => {
             setAvailableTees(tees.filter((tee: CourseTee) => tee.active));
           }
           if (!selectedTeeId) {
-            setError('Debe seleccionar el tee de salida.');
+            setError('Elegí el tee de salida.');
             return;
           }
         }
 
         if (needHoles && !selectedHoles) {
-          setError('Debe seleccionar la cantidad de hoyos a jugar.');
+          setError('Elegí la cantidad de hoyos a jugar.');
           return;
         }
 
@@ -160,10 +165,10 @@ const TournamentAccessPage = () => {
         setSelectedHoles(needHoles ? selectedHoles : String(scorecard.cantidadHoyosJuego || ''));
 
         if (needTee && !selectedTeeId) {
-          setError('Debe seleccionar el tee de salida.');
+          setError('Elegí el tee de salida.');
         }
         if (needHoles && !selectedHoles) {
-          setError('Debe seleccionar la cantidad de hoyos a jugar.');
+          setError('Elegí la cantidad de hoyos a jugar.');
         }
         setInProgressModalOpen(false);
         return;
@@ -181,123 +186,93 @@ const TournamentAccessPage = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="tournament-access-container">
-        <div className="access-card">
-          <div className="loading">Cargando torneo...</div>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <div className="loading">Cargando torneo...</div>;
 
   if (!tournament) {
     return (
-      <div className="tournament-access-container">
-        <div className="access-card">
-          <h2>Torneo no encontrado</h2>
-          <p>El código del torneo es inválido o el torneo ha sido eliminado.</p>
-        </div>
-      </div>
+      <AccessCard title="Torneo no encontrado">
+        <p className="text-lg">Revisá el link: el código no es válido o el torneo se eliminó.</p>
+      </AccessCard>
     );
   }
 
   return (
-    <div className="tournament-access-container">
-      <div className="access-card">
-        <div className="tournament-header">
-          <h1>{tournament.nombre}</h1>
-          <p className="tournament-course">{tournament.courseName}</p>
-          <p className="tournament-date">
-            {formatDateSafe(tournament.fechaInicio)}
-          </p>
-        </div>
+    <>
+      <AccessCard
+        title={tournament.nombre}
+        subtitle={`${tournament.courseName}, ${formatDateSafe(tournament.fechaInicio)}`}
+      >
+        <h2 className="text-xl font-bold">Entrá a tu tarjeta</h2>
+        {requiresConfig && (
+          <p className="mt-1 text-base text-pencil-soft">Completá los datos que faltan para habilitarla.</p>
+        )}
 
-        <div className="access-form">
-          <h2>Acceso de Jugador</h2>
-          <p className="access-instruction">
-            {!requiresConfig
-              ? 'Ingrese su número de matrícula para acceder a su tarjeta'
-              : 'Complete los datos faltantes para habilitar su tarjeta'}
-          </p>
+        <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+          <div>
+            <Label htmlFor="matricula" className="mb-2 block">Número de matrícula</Label>
+            <Input
+              id="matricula"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              className="h-14 text-xl font-semibold"
+              value={matricula}
+              onChange={(e) => {
+                setMatricula(e.target.value);
+                setPlayer(null);
+              }}
+              required
+              autoFocus
+            />
+          </div>
 
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="matricula">Número de Matrícula</label>
-              <input
-                id="matricula"
-                type="text"
-                value={matricula}
-                onChange={(e) => {
-                  setMatricula(e.target.value);
-                  setPlayer(null);
-                }}
-                placeholder="Ingrese su número de matrícula"
+          {requiresConfig && requiresHoles && (
+            <div>
+              <Label htmlFor="cantidadHoyosJuego" className="mb-2 block">Cantidad de hoyos</Label>
+              <Select
+                id="cantidadHoyosJuego"
+                value={selectedHoles}
+                onChange={(e) => setSelectedHoles(e.target.value)}
                 required
-                autoFocus
-              />
+              >
+                <option value="">Seleccionar</option>
+                <option value="9">9 hoyos</option>
+                <option value="18">18 hoyos</option>
+              </Select>
             </div>
+          )}
 
-            {requiresConfig && (
-              <>
-                {requiresHoles && (
-                  <div className="form-group">
-                    <label htmlFor="cantidadHoyosJuego">Cantidad de Hoyos</label>
-                    <select
-                      id="cantidadHoyosJuego"
-                      value={selectedHoles}
-                      onChange={(e) => setSelectedHoles(e.target.value)}
-                      required
-                    >
-                      <option value="">Seleccionar</option>
-                      <option value="9">9 hoyos</option>
-                      <option value="18">18 hoyos</option>
-                    </select>
-                  </div>
-                )}
+          {requiresConfig && requiresTee && (
+            <div>
+              <Label htmlFor="teeId" className="mb-2 block">Tee de salida</Label>
+              <Select id="teeId" value={selectedTeeId} onChange={(e) => setSelectedTeeId(e.target.value)}>
+                <option value="">Seleccionar tee</option>
+                {availableTees.map((tee) => (
+                  <option key={tee.id} value={tee.id}>
+                    {tee.nombre} {tee.grupo ? `(${tee.grupo})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
 
-                {requiresTee && (
-                  <div className="form-group">
-                    <label htmlFor="teeId">Tee de Salida</label>
-                    <select
-                      id="teeId"
-                      value={selectedTeeId}
-                      onChange={(e) => setSelectedTeeId(e.target.value)}
-                    >
-                      <option value="">Seleccionar tee</option>
-                      {availableTees.map((tee) => (
-                        <option key={tee.id} value={tee.id}>
-                          {tee.nombre} {tee.grupo ? `(${tee.grupo})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </>
-            )}
+          {error && <p role="alert" className="error-message mb-0">{error}</p>}
 
-            {error && <div className="error-message">{error}</div>}
+          <Button type="submit" className="h-14 w-full text-lg font-bold" disabled={submitting}>
+            {submitting ? 'Validando...' : 'Ver mi tarjeta'}
+          </Button>
+        </form>
 
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting
-                ? 'Validando...'
-                : requiresConfig
-                  ? 'Continuar a la tarjeta'
-                  : 'Acceder a la tarjeta'}
-            </button>
-          </form>
-        </div>
-
-        <div className="tournament-info-footer">
-          <p>Código del Torneo: <strong>{tournament.codigo}</strong></p>
-          <p>Jugadores Inscritos: <strong>{tournament.currentInscriptos}</strong></p>
-        </div>
-      </div>
+        <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-4 text-base [&_dd]:font-bold [&_div]:flex [&_div]:gap-1.5 [&_dt]:text-pencil-soft">
+          <div><dt>Código</dt><dd>{tournament.codigo}</dd></div>
+          <div><dt>Inscriptos</dt><dd>{tournament.currentInscriptos}</dd></div>
+        </dl>
+      </AccessCard>
 
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Error"
+        title="No se pudo abrir la tarjeta"
         message={modalMessage}
         type="error"
         confirmText="Cerrar"
@@ -306,36 +281,22 @@ const TournamentAccessPage = () => {
       <Modal
         isOpen={inProgressModalOpen}
         onClose={() => setInProgressModalOpen(false)}
-        title="Tarjeta en progreso encontrada"
-        size="small"
-        children={
-          <p>
-            Ya existe una tarjeta en progreso para este torneo.
-            ¿Desea continuar con la tarjeta actual o iniciar una nueva?
-          </p>
-        }
+        title="Ya tenés una tarjeta empezada"
+        size="medium"
         footer={
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="modal-btn modal-btn-cancel"
-              onClick={() => resolveInProgressScorecard('CONTINUE_EXISTING')}
-              disabled={submitting}
-            >
-              Continuar actual
-            </button>
-            <button
-              type="button"
-              className="modal-btn modal-btn-primary confirm"
-              onClick={() => resolveInProgressScorecard('START_NEW')}
-              disabled={submitting}
-            >
-              Iniciar nueva
-            </button>
-          </div>
+          <ModalActions
+            onCancel={() => resolveInProgressScorecard('START_NEW')}
+            cancelLabel="Empezar otra"
+            onConfirm={() => resolveInProgressScorecard('CONTINUE_EXISTING')}
+            confirmLabel="Seguir con esta"
+            loading={submitting}
+            loadingLabel="Abriendo..."
+          />
         }
-      />
-    </div>
+      >
+        <p className="text-lg leading-snug">¿Querés seguir con la tarjeta que empezaste o cargar una nueva?</p>
+      </Modal>
+    </>
   );
 };
 

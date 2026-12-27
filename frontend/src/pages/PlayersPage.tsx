@@ -6,12 +6,13 @@ import { useAuth } from '../hooks/useAuth';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
-import { Users, Plus, Upload, Search, CheckCircle2, Loader2, X, Printer, ChevronDown } from 'lucide-react';
+import { Users, Plus, Upload, CheckCircle2, Loader2, Printer } from 'lucide-react';
 import PrintClubScorecardsModal from '../components/PrintClubScorecardsModal';
-import '../components/Form.css';
+import SearchField from '../components/SearchField';
+import ActionMenu from '../components/ActionMenu';
+import Tabs from '../components/Tabs';
 
 const formatHcpIndex = (value: number | null | undefined): string => {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
@@ -35,9 +36,7 @@ const PlayersPage = () => {
     fechaNacimiento: '', sexo: 'M', handicapIndex: 0, telefono: '', clubOrigen: '', hcpActivo: true,
   });
   const [showBulkUpdateModal, setShowBulkUpdateModal] = useState(false);
-  const [updateMenuOpen, setUpdateMenuOpen] = useState(false);
   const [sheetError, setSheetError] = useState('');
-  const updateMenuRef = useRef<HTMLDivElement>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -47,17 +46,6 @@ const PlayersPage = () => {
   const [clubFilter, setClubFilter] = useState<'mine' | 'all'>(hasOwnClub ? 'mine' : 'all');
 
   useEffect(() => { loadPlayers(); }, []);
-
-  useEffect(() => {
-    if (!updateMenuOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (updateMenuRef.current && !updateMenuRef.current.contains(event.target as Node)) {
-        setUpdateMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [updateMenuOpen]);
 
   const loadPlayers = async () => {
     try {
@@ -168,7 +156,6 @@ const PlayersPage = () => {
   };
 
   const handleAutomaticUpdate = async () => {
-    setUpdateMenuOpen(false);
     if (!user?.courseId) {
       setSheetError('Debe ingresar con un usuario con club asignado');
       return;
@@ -256,47 +243,22 @@ const PlayersPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Jugadores</h1>
-          <p className="text-slate-500 text-sm mt-0.5">{clubFilteredPlayers.length} jugadores registrados</p>
+          <h1 className="text-3xl font-extrabold leading-tight text-pencil">Jugadores</h1>
+          <p className="text-pencil-soft text-sm mt-0.5">{clubFilteredPlayers.length} jugadores registrados</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleOpenPrint}>
             <Printer className="h-4 w-4" />
             Imprimir Tarjetas
           </Button>
-          <div className="relative" ref={updateMenuRef}>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setUpdateMenuOpen((open) => !open)}
-              disabled={isProcessing}
-            >
-              <Upload className="h-4 w-4" />
-              {isProcessing ? 'Actualizando...' : 'Actualizar'}
-              <ChevronDown className="h-4 w-4" />
-            </Button>
-            {updateMenuOpen && (
-              <div className="absolute right-0 z-20 mt-1 min-w-[160px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                <button
-                  type="button"
-                  className="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  onClick={() => {
-                    setUpdateMenuOpen(false);
-                    setShowBulkUpdateModal(true);
-                  }}
-                >
-                  Manual
-                </button>
-                <button
-                  type="button"
-                  className="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  onClick={handleAutomaticUpdate}
-                >
-                  Automática
-                </button>
-              </div>
-            )}
-          </div>
+          <ActionMenu
+            label={isProcessing ? 'Actualizando...' : 'Actualizar'}
+            disabled={isProcessing}
+            items={[
+              { label: 'Manual', onClick: () => setShowBulkUpdateModal(true) },
+              { label: 'Automática', onClick: handleAutomaticUpdate },
+            ]}
+          />
           <Button size="sm" onClick={handleCreate}>
             <Plus className="h-4 w-4" />
             Crear Jugador
@@ -309,51 +271,22 @@ const PlayersPage = () => {
       {/* Filtro por club + búsqueda */}
       <div className="mb-5 space-y-3">
         {hasOwnClub && (
-          <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-sm">
-            <button
-              type="button"
-              onClick={() => setClubFilter('mine')}
-              className={`px-3 py-1.5 rounded-[5px] font-medium transition-colors ${
-                clubFilter === 'mine' ? 'bg-primary text-primary-foreground' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              Jugadores de mi club
-            </button>
-            <button
-              type="button"
-              onClick={() => setClubFilter('all')}
-              className={`px-3 py-1.5 rounded-[5px] font-medium transition-colors ${
-                clubFilter === 'all' ? 'bg-primary text-primary-foreground' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              Todos los jugadores
-            </button>
-          </div>
-        )}
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            type="text"
-            placeholder="Buscar por nombre, apellido, matrícula o club…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 pr-8"
+          <Tabs
+            label="Jugadores"
+            tabs={[
+              { id: 'mine', label: 'De mi club' },
+              { id: 'all', label: 'Todos' },
+            ]}
+            activeTab={clubFilter}
+            onTabChange={(tabId) => setClubFilter(tabId as 'mine' | 'all')}
           />
-          {searchQuery && (
-            <button
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              onClick={() => setSearchQuery('')}
-              type="button"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-        {searchQuery && (
-          <p className="mt-1.5 text-xs text-slate-500">
-            Mostrando {filteredPlayers.length} de {clubFilteredPlayers.length} jugadores
-          </p>
         )}
+        <SearchField
+          label="Buscar por nombre, apellido, matrícula o club"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          summary={`Mostrando ${filteredPlayers.length} de ${clubFilteredPlayers.length} jugadores.`}
+        />
       </div>
 
       <Table
@@ -469,7 +402,7 @@ const PlayersPage = () => {
                 />
                 HCP Activo
               </label>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-base text-pencil-soft mt-1">
                 Si está desactivado, el jugador puede seguir cargando y entregando su tarjeta, pero no participará en la puntuación ni en las posiciones de los torneos.
               </p>
             </div>
@@ -522,10 +455,10 @@ const PlayersPage = () => {
                 accept=".xlsx"
                 onChange={handleFileChange}
                 disabled={isProcessing}
-                className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer cursor-pointer"
+                className="block w-full text-sm text-pencil-soft file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer cursor-pointer"
               />
               {selectedFile && (
-                <p className="mt-1.5 text-xs text-slate-500 flex items-center gap-1.5">
+                <p className="mt-1.5 text-base text-pencil-soft flex items-center gap-1.5">
                   <Upload className="h-3 w-3" />
                   {selectedFile.name}
                 </p>
@@ -534,25 +467,25 @@ const PlayersPage = () => {
             {isProcessing && (
               <div className="flex flex-col items-center gap-2 py-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-sm text-slate-500">Procesando archivo…</p>
+                <p className="text-sm text-pencil-soft">Procesando archivo…</p>
               </div>
             )}
             {error && <div className="error-message">{error}</div>}
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 rounded-lg px-4 py-3">
+            <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 rounded-md px-4 py-3">
               <CheckCircle2 className="h-5 w-5 shrink-0" />
               <span className="font-semibold">Actualización exitosa</span>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 text-center">
+              <div className="rounded-md bg-slate-50 border border-slate-200 p-4 text-center">
                 <p className="text-2xl font-bold text-slate-800">{bulkUpdateResult.creados}</p>
-                <p className="text-xs text-slate-500 mt-0.5">Jugadores creados</p>
+                <p className="text-base text-pencil-soft mt-0.5">Jugadores creados</p>
               </div>
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 text-center">
+              <div className="rounded-md bg-slate-50 border border-slate-200 p-4 text-center">
                 <p className="text-2xl font-bold text-slate-800">{bulkUpdateResult.actualizados}</p>
-                <p className="text-xs text-slate-500 mt-0.5">Jugadores actualizados</p>
+                <p className="text-base text-pencil-soft mt-0.5">Jugadores actualizados</p>
               </div>
             </div>
 
@@ -561,8 +494,8 @@ const PlayersPage = () => {
                 <p className="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
                   <Users className="h-4 w-4" /> Nuevos jugadores ({bulkUpdateResult.altas!.length})
                 </p>
-                <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200">
-                  <table className="w-full text-xs">
+                <div className="max-h-44 overflow-y-auto rounded-md border border-slate-200">
+                  <table className="w-full text-base">
                     <thead className="sticky top-0 bg-slate-50">
                       <tr>
                         <th className="text-left px-3 py-2 text-slate-600 font-semibold">Matrícula</th>
@@ -572,7 +505,7 @@ const PlayersPage = () => {
                     <tbody>
                       {bulkUpdateResult.altas!.map((a, idx) => (
                         <tr key={idx} className="border-t border-slate-100 hover:bg-slate-50">
-                          <td className="px-3 py-2 font-mono">{a.matricula}</td>
+                          <td className="px-3 py-2">{a.matricula}</td>
                           <td className="px-3 py-2">
                             <span className="truncated-label" title={`${a.apellido}, ${a.nombre}`}>{a.apellido}, {a.nombre}</span>
                           </td>
@@ -589,8 +522,8 @@ const PlayersPage = () => {
                 <p className="text-sm font-semibold text-slate-700 mb-2">
                   Cambios de HCP Index ({bulkUpdateResult.cambiosHandicapIndex!.length})
                 </p>
-                <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-200">
-                  <table className="w-full text-xs">
+                <div className="max-h-52 overflow-y-auto rounded-md border border-slate-200">
+                  <table className="w-full text-base">
                     <thead className="sticky top-0 bg-slate-50">
                       <tr>
                         <th className="text-left px-3 py-2 text-slate-600 font-semibold">Matrícula</th>
@@ -604,11 +537,11 @@ const PlayersPage = () => {
                         .sort((a, b) => a.apellido.localeCompare(b.apellido) || a.nombre.localeCompare(b.nombre))
                         .map((c, idx) => (
                         <tr key={idx} className="border-t border-slate-100 hover:bg-slate-50">
-                          <td className="px-3 py-2 font-mono">{c.matricula}</td>
+                          <td className="px-3 py-2">{c.matricula}</td>
                           <td className="px-3 py-2">
                             <span className="truncated-label" title={`${c.apellido}, ${c.nombre}`}>{c.apellido}, {c.nombre}</span>
                           </td>
-                          <td className="px-3 py-2 text-right text-slate-400">{formatHcpIndex(c.handicapAnterior)}</td>
+                          <td className="px-3 py-2 text-right text-pencil-soft">{formatHcpIndex(c.handicapAnterior)}</td>
                           <td className="px-3 py-2 text-right font-semibold text-emerald-700">{formatHcpIndex(c.handicapNuevo)}</td>
                         </tr>
                       ))}
@@ -623,7 +556,7 @@ const PlayersPage = () => {
                 <p className="text-sm font-semibold text-red-600 mb-2">
                   Matrículas no procesadas ({bulkUpdateResult.matriculasNoProcesadas!.length})
                 </p>
-                <div className="max-h-36 overflow-y-auto rounded-lg bg-red-50 border border-red-200 p-3">
+                <div className="max-h-36 overflow-y-auto rounded-md bg-red-50 border border-red-200 p-3">
                   <ul className="text-xs text-red-700 space-y-0.5 list-disc list-inside">
                     {bulkUpdateResult.matriculasNoProcesadas!.map((mat: string, idx: number) => (
                       <li key={idx}>{mat}</li>

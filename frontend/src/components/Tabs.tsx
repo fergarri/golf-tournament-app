@@ -1,4 +1,7 @@
-import React from 'react';
+import { useId } from 'react';
+import { Button } from './ui/button';
+import { Label } from './ui/label';
+import { Select } from './ui/select';
 import { cn } from '@/lib/utils';
 
 export interface Tab {
@@ -11,35 +14,42 @@ interface TabsProps {
   tabs: Tab[];
   activeTab: string;
   onTabChange: (tabId: string) => void;
+  /** Qué se está eligiendo */
+  label?: string;
 }
 
-const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onTabChange }) => {
+const getText = ({ label, count }: Tab) => (count ? `${label}: ${count}` : label);
+
+/** Con dos opciones son botones; con más, en celular pasa a ser un selector. */
+const Tabs = ({ tabs, activeTab, onTabChange, label = 'Categoría' }: TabsProps) => {
+  const id = useId();
+  const useSelect = tabs.length > 2;
   return (
-    <div className="flex gap-1 border-b border-slate-200 mb-6">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          onClick={() => onTabChange(tab.id)}
-          className={cn(
-            'relative flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors rounded-t-md',
-            activeTab === tab.id
-              ? 'text-primary border-b-2 border-primary -mb-px bg-white'
-              : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'
-          )}
-        >
-          {tab.label}
-          {tab.count !== undefined && tab.count > 0 && (
-            <span className={cn(
-              'inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-semibold',
-              activeTab === tab.id
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-slate-200 text-slate-600'
-            )}>
-              {tab.count}
-            </span>
-          )}
-        </button>
-      ))}
+    <div className="mb-5">
+      {useSelect && (
+        <div className="md:hidden">
+          <Label htmlFor={id} className="mb-2 block">{label}</Label>
+          <Select id={id} className="font-semibold" value={activeTab} onChange={(e) => onTabChange(e.target.value)}>
+            {tabs.map((tab) => (
+              <option key={tab.id} value={tab.id}>{getText(tab)}</option>
+            ))}
+          </Select>
+        </div>
+      )}
+      <div role="group" aria-label={label} className={cn('flex-wrap gap-2', useSelect ? 'hidden md:flex' : 'flex')}>
+        {tabs.map((tab) => (
+          <Button
+            key={tab.id}
+            type="button"
+            variant={activeTab === tab.id ? 'default' : 'outline'}
+            className={cn('h-11 border px-4', activeTab === tab.id && 'border-primary')}
+            onClick={() => onTabChange(tab.id)}
+            aria-pressed={activeTab === tab.id}
+          >
+            {getText(tab)}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 };

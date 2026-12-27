@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Course, Hole, CourseTee } from '../types';
 import { courseService } from '../services/courseService';
 import Modal from './Modal';
-import './ManageHolesModal.css';
 
 interface ManageHolesModalProps {
   isOpen: boolean;
@@ -108,7 +107,7 @@ const ManageHolesModal = ({ isOpen, onClose, course, onSave }: ManageHolesModalP
       title={`Gestionar Hoyos - ${course?.nombre}`} 
       size="large"
       footer={
-        <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
+        <div className="form-actions">
           <button type="button" onClick={onClose} className="btn btn-cancel" disabled={saving}>
             Cancelar
           </button>
@@ -191,7 +190,7 @@ const ManageHolesModal = ({ isOpen, onClose, course, onSave }: ManageHolesModalP
                 </tr>
               ))}
               <tr className="totals-row">
-                <td><strong>TOTAL</strong></td>
+                <td><strong>Total</strong></td>
                 <td><strong>{totalPar}</strong></td>
                 <td></td>
                 {tees.map((tee) => {
