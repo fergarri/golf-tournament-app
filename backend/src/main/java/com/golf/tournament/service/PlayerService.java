@@ -57,7 +57,7 @@ public class PlayerService {
         String trimmedMatricula = trim(matricula);
         Player player = playerRepository.findByMatricula(trimmedMatricula)
                 .orElseThrow(() -> new ResourceNotFoundException("Player", "matricula", trimmedMatricula));
-        return convertToDTO(player);
+        return convertToPublicDTO(player);
     }
 
     @Transactional(readOnly = true)
@@ -444,6 +444,23 @@ public class PlayerService {
             log.error("Error parsing date: {}", dateStr);
             return null;
         }
+    }
+
+    /**
+     * Datos del jugador para endpoints sin login: no incluye DNI, CUIT, email, teléfono
+     * ni fecha de nacimiento.
+     */
+    static PlayerDTO convertToPublicDTO(Player player) {
+        return PlayerDTO.builder()
+                .id(player.getId())
+                .nombre(player.getNombre())
+                .apellido(player.getApellido())
+                .matricula(player.getMatricula())
+                .sexo(player.getSexo())
+                .handicapIndex(player.getHandicapIndex())
+                .clubOrigen(player.getClubOrigen())
+                .hcpActivo(player.getHcpActivo() != null ? player.getHcpActivo() : true)
+                .build();
     }
 
     private PlayerDTO convertToDTO(Player player) {

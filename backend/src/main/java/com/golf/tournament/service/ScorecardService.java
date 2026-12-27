@@ -6,6 +6,7 @@ import com.golf.tournament.dto.scorecard.UpdateScoreRequest;
 import com.golf.tournament.dto.scorecard.ConfigureScorecardRequest;
 import com.golf.tournament.exception.BadRequestException;
 import com.golf.tournament.exception.ResourceNotFoundException;
+import com.golf.tournament.exception.UnauthorizedException;
 import com.golf.tournament.dto.scorecard.UpdateScorecardRequest.HoleScoreUpdate;
 import com.golf.tournament.model.*;
 import com.golf.tournament.repository.*;
@@ -358,6 +359,7 @@ public class ScorecardService {
     public ScorecardDTO assignMarker(Long scorecardId, Long markerId) {
         Scorecard scorecard = scorecardRepository.findById(scorecardId)
                 .orElseThrow(() -> new ResourceNotFoundException("Scorecard", "id", scorecardId));
+        assertCanModifyScorecard(scorecard);
 
         Player marker = playerRepository.findById(markerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Player", "id", markerId));
@@ -404,6 +406,7 @@ public class ScorecardService {
     public ScorecardDTO clearMarker(Long scorecardId) {
         Scorecard scorecard = scorecardRepository.findById(scorecardId)
                 .orElseThrow(() -> new ResourceNotFoundException("Scorecard", "id", scorecardId));
+        assertCanModifyScorecard(scorecard);
         ensureScorecardConfigured(scorecard);
 
         if (scorecard.getStatus() == ScorecardStatus.DELIVERED) {
@@ -443,6 +446,7 @@ public class ScorecardService {
     public void updateScore(Long scorecardId, UpdateScoreRequest request) {
         Scorecard scorecard = scorecardRepository.findById(scorecardId)
                 .orElseThrow(() -> new ResourceNotFoundException("Scorecard", "id", scorecardId));
+        assertCanModifyScorecard(scorecard);
         ensureScorecardConfigured(scorecard);
         
         Hole hole = holeRepository.findById(request.getHoleId())
@@ -484,6 +488,7 @@ public class ScorecardService {
     public ScorecardDTO updateScorecard(Long scorecardId, com.golf.tournament.dto.scorecard.UpdateScorecardRequest request) {
         Scorecard scorecard = scorecardRepository.findById(scorecardId)
                 .orElseThrow(() -> new ResourceNotFoundException("Scorecard", "id", scorecardId));
+        assertCanModifyScorecard(scorecard);
         ensureScorecardConfigured(scorecard);
 
         // El HCP Course ya no se edita a mano: se calcula con el HCP Index (ver recalculateDeliveredHandicapCourses).
@@ -528,6 +533,7 @@ public class ScorecardService {
     public ScorecardDTO deliverScorecard(Long scorecardId) {
         Scorecard scorecard = scorecardRepository.findById(scorecardId)
                 .orElseThrow(() -> new ResourceNotFoundException("Scorecard", "id", scorecardId));
+        assertCanModifyScorecard(scorecard);
         ensureScorecardConfigured(scorecard);
 
         List<HoleScore> allScores = holeScoreRepository.findByScorecardId(scorecardId);
@@ -605,6 +611,7 @@ public class ScorecardService {
     public ScorecardDTO cancelScorecard(Long scorecardId) {
         Scorecard scorecard = scorecardRepository.findById(scorecardId)
                 .orElseThrow(() -> new ResourceNotFoundException("Scorecard", "id", scorecardId));
+        assertCanModifyScorecard(scorecard);
         ensureScorecardConfigured(scorecard);
 
         if (scorecard.getStatus() == ScorecardStatus.DELIVERED) {
@@ -902,6 +909,26 @@ public class ScorecardService {
                     .build();
             holeScoreRepository.save(holeScore);
         }
+    }
+
+    /** Estados en los que la tarjeta está cerrada para el jugador: solo la puede modificar el club. */
+    private static final java.util.Set<ScorecardStatus> CLOSED_STATUSES = java.util.EnumSet.of(
+            ScorecardStatus.DELIVERED, ScorecardStatus.CANCELLED,
+            ScorecardStatus.DISQUALIFIED, ScorecardStatus.INACTIVE);
+
+    /**
+     * Los endpoints de carga de tarjeta son públicos (el jugador no se loguea). Mientras la tarjeta
+     * está en juego no se exige usuario; una vez cerrada, solo la puede modificar un usuario del club
+     * del torneo o el superadmin.
+     */
+    private void assertCanModifyScorecard(Scorecard scorecard) {
+        if (!CLOSED_STATUSES.contains(scorecard.getStatus())) {
+            return;
+        }
+        if (currentUserProvider.getCurrentUser() == null) {
+            throw new UnauthorizedException("La tarjeta ya está cerrada. Pedile al club que la corrija.");
+        }
+        assertScorecardClubAccess(scorecard);
     }
 
     private void ensureScorecardConfigured(Scorecard scorecard) {

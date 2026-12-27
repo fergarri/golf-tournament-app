@@ -71,7 +71,7 @@ public class InscriptionService {
 
         return InscriptionResponse.builder()
                 .inscriptionId(inscription.getId())
-                .player(convertPlayerToDTO(player))
+                .player(PlayerService.convertToPublicDTO(player))
                 .categoryName(null)
                 .message("Jugador inscripto en el torneo")
                 .build();
