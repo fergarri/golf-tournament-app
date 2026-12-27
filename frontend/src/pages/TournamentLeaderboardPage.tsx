@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, X } from 'lucide-react';
 import { tournamentService } from '../services/tournamentService';
 import { leaderboardService } from '../services/leaderboardService';
 import { scorecardService } from '../services/scorecardService';
@@ -8,16 +9,24 @@ import { tournamentAdminService } from '../services/tournamentAdminService';
 import { excelExportService } from '../services/excelExportService';
 import { Tournament, LeaderboardEntry, Scorecard, TournamentScore, ExportTournamentInscriptionsResult } from '../types';
 import { standardRank } from '../utils/ranking';
-import { getScorecardStatusLabel } from '../utils/scorecardStatusLabel';
-import { getScoreShapeClassName, getScoreShapeKind } from '../utils/scoreShape';
-import Table, { TableAction } from '../components/Table';
-import Tabs, { Tab } from '../components/Tabs';
+import { getTournamentStatus } from '../utils/tournamentStatus';
+import { TableAction } from '../components/Table';
+import { Tab } from '../components/Tabs';
+import ActionMenu, { ActionMenuItem } from '../components/ActionMenu';
+import CheckboxField from '../components/CheckboxField';
+import EditScorecardModal from '../components/EditScorecardModal';
+import LeaderboardTable from '../components/LeaderboardTable';
+import ModalActions from '../components/ModalActions';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Select } from '../components/ui/select';
 import ManualInscriptionModal from '../components/ManualInscriptionModal';
 import PrintScorecardsModal from '../components/PrintScorecardsModal';
 import Modal from '../components/Modal';
 import ResultsMessageModal from '../components/ResultsMessageModal';
-import HeaderActionDropdown, { HeaderActionItem } from '../components/HeaderActionDropdown';
-import PublicScorecardModal, { PublicPlayerName, PublicScorecardOpenRequest } from '../components/PublicScorecardModal';
+import PublicScorecardModal, { PublicScorecardOpenRequest } from '../components/PublicScorecardModal';
 import { formatDateSafe } from '../utils/dateUtils';
 import { buildResultsShareMessage } from '../utils/resultsMessage';
 import '../components/Form.css';
@@ -42,6 +51,7 @@ const TournamentLeaderboardPage = () => {
   const [editingScorecardId, setEditingScorecardId] = useState<number | null>(null);
   const [editingScorecard, setEditingScorecard] = useState<Scorecard | null>(null);
   const [scorecardRequest, setScorecardRequest] = useState<PublicScorecardOpenRequest | null>(null);
+  const [scorecardError, setScorecardError] = useState('');
   const [savingScorecard, setSavingScorecard] = useState(false);
   const [paymentChanges, setPaymentChanges] = useState<Map<number, boolean>>(new Map());
   const [savingPayments, setSavingPayments] = useState(false);
@@ -107,7 +117,7 @@ const TournamentLeaderboardPage = () => {
       setTournamentScores(scoresData ?? []);
       setError('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error loading leaderboard');
+      setError(err.response?.data?.message || 'No se pudo cargar la tabla');
     } finally {
       if (!options?.silent) setLoading(false);
     }
@@ -434,28 +444,16 @@ const TournamentLeaderboardPage = () => {
     return [...withDeliveredAndPositions, ...withoutDeliveredScores];
   }, [leaderboard, activeTab, activeScoreMap, scratchScoreMap, tournament?.tipo]);
 
-  const getScoreToPar = (scoreToPar: number) => {
-    if (scoreToPar === 0) return 'E';
-    if (scoreToPar > 0) return `+${scoreToPar}`;
-    return `${scoreToPar}`;
-  };
-
-  const getPositionClass = (position: number) => {
-    if (position === 1) return 'position-first';
-    if (position === 2) return 'position-second';
-    if (position === 3) return 'position-third';
-    return '';
-  };
-
   const handleEditScorecard = async (scorecardId: number) => {
     try {
       const scorecard = await scorecardService.getById(scorecardId);
+      setScorecardError('');
       setMarkAsDelivered(scorecard.status === 'DELIVERED');
       setEditingScorecard(scorecard);
       setEditingScorecardId(scorecardId);
     } catch (err) {
       console.error('Error loading scorecard:', err);
-      setError('Error al cargar la scorecard');
+      setError('No se pudo cargar la tarjeta');
     }
   };
 
@@ -477,44 +475,12 @@ const TournamentLeaderboardPage = () => {
     });
   };
 
-  const scorecardModalLayout = useMemo(() => {
-    if (!editingScorecard?.holeScores?.length) return null;
-    const sorted = [...editingScorecard.holeScores].sort((a, b) => a.numeroHoyo - b.numeroHoyo);
-    const hasBackNine = sorted.some((h) => h.numeroHoyo > 9);
-    const frontNine = sorted.filter((h) => h.numeroHoyo <= 9);
-    const backNine = sorted.filter((h) => h.numeroHoyo > 9);
-    const sumGolpes = (holes: typeof sorted) =>
-      holes.reduce((s, h) => s + (h.golpesPropio ?? 0), 0);
-    const sumPar = (holes: typeof sorted) => holes.reduce((s, h) => s + h.par, 0);
-    const totalGross = sumGolpes(sorted);
-    const totalParSum = sumPar(sorted);
-    const frontGross = sumGolpes(frontNine);
-    const backGross = sumGolpes(backNine);
-    const frontPar = sumPar(frontNine);
-    const backPar = sumPar(backNine);
-    const hc = editingScorecard.handicapCourse;
-    const neto =
-      totalGross > 0 && hc != null && !Number.isNaN(Number(hc)) ? totalGross - Number(hc) : null;
-    return {
-      sorted,
-      hasBackNine,
-      frontNine,
-      backNine,
-      frontGross,
-      backGross,
-      frontPar,
-      backPar,
-      totalGross,
-      totalParSum,
-      neto,
-    };
-  }, [editingScorecard]);
-
   const handleSaveScorecard = async () => {
     if (!editingScorecard) return;
 
     try {
       setSavingScorecard(true);
+      setScorecardError('');
       
       const holeScores = editingScorecard.holeScores.map(hs => ({
         holeId: hs.holeId,
@@ -534,7 +500,7 @@ const TournamentLeaderboardPage = () => {
       handleCloseModal();
     } catch (err: any) {
       console.error('Error saving scorecard:', err);
-      setError(err.response?.data?.message || 'Error al guardar los cambios');
+      setScorecardError(err.response?.data?.message || 'No se pudieron guardar los cambios');
     } finally {
       setSavingScorecard(false);
     }
@@ -619,6 +585,25 @@ const TournamentLeaderboardPage = () => {
     }
   };
 
+  const handleAssignPrize = async () => {
+    if (!tournament || !prizeConfirmation) return;
+    try {
+      setAssigningPrize(true);
+      await tournamentService.assignPrizeWinner(
+        tournament.id,
+        prizeConfirmation.prizeType,
+        prizeConfirmation.row.inscriptionId
+      );
+      setPrizeConfirmation(null);
+      await loadData();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Error al asignar ganador');
+      setPrizeConfirmation(null);
+    } finally {
+      setAssigningPrize(false);
+    }
+  };
+
   const handleRemoveInscription = (entry: LeaderboardEntry) => {
     setConfirmDialog({ kind: 'removeInscription', entry });
   };
@@ -637,125 +622,22 @@ const TournamentLeaderboardPage = () => {
       )
     : filteredByCategory;
 
+  const deliveredCount = filteredByCategory.filter((entry) => entry.status === 'DELIVERED').length;
+  const canInscribe = tournament?.estado === 'PENDING' || tournament?.estado === 'IN_PROGRESS';
+  const getTabLabel = (tab: Tab) =>
+    tab.count ? `${tab.label}, ${tab.count} ${tab.count === 1 ? 'jugador' : 'jugadores'}` : tab.label;
+
   // hasScoringConfig: tiene config de puntos (muestra el botón "Calcular Puntos")
   const hasScoringConfig = tournament?.scoringConfig != null;
   // hasScoringData: ya hay scores calculados (muestra las columnas de puntos)
   const hasScoringData = hasScoringConfig && tournamentScores.length > 0;
 
-  const columns = [
-    {
-      header: 'Pos',
-      accessor: (row: LeaderboardEntry) => {
-        const label = getScorecardStatusLabel(row.status, Boolean(row.scorecardId));
-        if (label) return <span style={{ color: label.color, fontWeight: 'bold' }}>{label.code}</span>;
-        return row.status === 'DELIVERED' && row.position && row.position > 0 ? (
-          <span className={`position ${getPositionClass(row.position)}`}>{row.position}</span>
-        ) : (
-          <span>-</span>
-        );
-      },
-      width: '70px',
-    },
-    {
-      header: 'Jugador',
-      accessor: (row: LeaderboardEntry) => (
-        <PublicPlayerName
-          name={row.playerName}
-          status={row.status}
-          scorecardId={row.scorecardId}
-          onOpen={() =>
-            setScorecardRequest({
-              scorecardId: row.scorecardId,
-              playerName: row.playerName,
-              handicapIndex: row.handicapIndex,
-              handicapCourse: row.handicapCourse,
-              tournamentId: tournament?.id,
-            })
-          }
-        />
-      ),
-      sortValue: (row: LeaderboardEntry) => row.playerName,
-      truncate: true,
-      width: '15%',
-    },
-    { header: 'Matrícula', accessor: 'matricula' as keyof LeaderboardEntry, width: '10%' },
-    {
-      header: 'HCP I',
-      accessor: (row: LeaderboardEntry) => row.handicapIndex?.toFixed(1) || '-',
-      width: '8%',
-    },
-    {
-      header: 'HCP C',
-      accessor: (row: LeaderboardEntry) => row.handicapCourse?.toFixed(1) || '-',
-      width: '8%',
-    },
-    { 
-      header: 'Gross', 
-      accessor: (row: LeaderboardEntry) => row.status === 'DELIVERED' ? <strong>{row.scoreGross}</strong> : '-',
-      width: '7%' 
-    },
-    { 
-      header: 'Neto', 
-      accessor: (row: LeaderboardEntry) => row.status === 'DELIVERED' ? <strong>{row.scoreNeto}</strong> : '-',
-      width: '7%' 
-    },
-    {
-      header: 'To Par',
-      accessor: (row: LeaderboardEntry) => {
-        if (row.status !== 'DELIVERED') return <span>-</span>;
-        // Scratch de CLASICO: To Par sobre Gross. Resto de tabs: To Par sobre Neto.
-        const isClasicScratch = tournament?.tipo === 'CLASICO' && tournament.scoringConfig != null && activeTab === 'scratch';
-        const toPar = isClasicScratch ? row.scoreGross - row.totalPar : row.scoreToPar;
-        return (
-          <span className={`score-to-par ${toPar < 0 ? 'under-par' : toPar > 0 ? 'over-par' : 'even-par'}`}>
-            {getScoreToPar(toPar)}
-          </span>
-        );
-      },
-      width: '8%',
-    },
-    ...(hasScoringData && (tournament.scoringConfig!.birdiePoints > 0) ? [{
-      header: 'Birdie',
-      accessor: (row: LeaderboardEntry) => activeScoreMap.get(row.playerId)?.birdieCount || '-',
-      width: '5%',
-    }] : []),
-    ...(hasScoringData && (tournament.scoringConfig!.eaglePoints > 0) ? [{
-      header: 'Aguila',
-      accessor: (row: LeaderboardEntry) => activeScoreMap.get(row.playerId)?.eagleCount || '-',
-      width: '5%',
-    }] : []),
-    ...(hasScoringData && (tournament.scoringConfig!.acePoints > 0) ? [{
-      header: 'Ace',
-      accessor: (row: LeaderboardEntry) => activeScoreMap.get(row.playerId)?.aceCount || '-',
-      width: '5%',
-    }] : []),
-    ...(hasScoringData ? [{
-      header: 'Puntos',
-      accessor: (row: LeaderboardEntry) => {
-        const ts = activeScoreMap.get(row.playerId);
-        if (!ts) return <span>-</span>;
-        return (
-          <strong style={{ color: '#2980b9' }}>
-            {ts.totalPoints}{daPlayerIds.has(row.playerId) ? ' (DA)' : ''}
-          </strong>
-        );
-      },
-      width: '7%',
-    }] : []),
-    { header: 'Club', accessor: (row: LeaderboardEntry) => row.clubOrigen || '-', width: '10%' },
-    {
-      header: 'Pagado',
-      accessor: (row: LeaderboardEntry) => (
-        <input
-          type="checkbox"
-          checked={getPaymentStatus(row)}
-          onChange={(e) => handlePaymentChange(row.inscriptionId, e.target.checked)}
-          style={{ cursor: 'pointer', width: '18px', height: '18px' }}
-        />
-      ),
-      width: '7%',
-    },
-  ];
+  // Scratch de CLASICO: To Par sobre Gross. Resto de tabs: To Par sobre Neto.
+  const getToPar = (row: LeaderboardEntry) => {
+    const isClasicScratch =
+      tournament?.tipo === 'CLASICO' && tournament.scoringConfig != null && activeTab === 'scratch';
+    return isClasicScratch ? row.scoreGross - row.totalPar : row.scoreToPar;
+  };
 
   const PRIZE_LABELS: Record<string, string> = {
     LONG_DRIVER: 'Long Driver',
@@ -821,27 +703,26 @@ const TournamentLeaderboardPage = () => {
     ...prizeActions,
   ];
 
-  if (loading) return <div className="loading">Cargando leaderboard...</div>;
+  if (loading) return <p className="py-10 text-center font-brand text-lg text-pencil-soft">Cargando tabla...</p>;
 
-  const actionItems: HeaderActionItem[] = [
+  const actionItems: ActionMenuItem[] = [
     ...(tournament
       ? [{
           label: 'Definir Salidas',
           onClick: () => navigate(`/tournaments/${tournament.id}/tee-sheet`),
-          variant: 'primary' as const,
         }]
       : []),
     ...(tournament && (tournament.estado === 'PENDING' || tournament.estado === 'IN_PROGRESS')
-      ? [{ label: 'Inscribir', onClick: () => setShowInscriptionModal(true), variant: 'success' as const }]
+      ? [{ label: 'Inscribir', onClick: () => setShowInscriptionModal(true) }]
       : []),
     ...(tournament
-      ? [{ label: 'Imprimir Tarjetas', onClick: () => setShowPrintModal(true), variant: 'primary' as const }]
+      ? [{ label: 'Imprimir Tarjetas', onClick: () => setShowPrintModal(true) }]
       : []),
     ...(tournament?.estado === 'FINALIZED'
-      ? [{ label: 'Link Resultados', onClick: copyResultsMessage, variant: 'primary' as const }]
+      ? [{ label: 'Link Resultados', onClick: copyResultsMessage }]
       : []),
     ...(tournament?.estado === 'IN_PROGRESS'
-      ? [{ label: 'Pausar Torneo', onClick: openPauseConfirm, variant: 'secondary' as const }]
+      ? [{ label: 'Pausar Torneo', onClick: openPauseConfirm }]
       : []),
     ...(tournament?.estado === 'IN_PROGRESS'
       ? [{ label: 'Finalizar', onClick: openFinalizeConfirm, variant: 'danger' as const }]
@@ -851,7 +732,6 @@ const TournamentLeaderboardPage = () => {
           label: exportingInscriptions ? 'Exportando...' : 'Mover Inscriptos a TA',
           onClick: handleExportInscriptions,
           disabled: exportingInscriptions,
-          variant: 'success' as const,
         }]
       : []),
     ...(hasScoringConfig
@@ -862,11 +742,10 @@ const TournamentLeaderboardPage = () => {
             setShowCalculateModal(true);
           },
           disabled: calculating,
-          variant: 'secondary' as const,
         }]
       : []),
     ...(tournament?.estado === 'FINALIZED'
-      ? [{ label: 'Habilitar', onClick: openReopenConfirm, variant: 'success' as const }]
+      ? [{ label: 'Habilitar', onClick: openReopenConfirm }]
       : []),
     {
       label: savingPayments
@@ -874,153 +753,202 @@ const TournamentLeaderboardPage = () => {
         : `Guardar Pagos${paymentChanges.size > 0 ? ` (${paymentChanges.size})` : ''}`,
       onClick: handleSavePayments,
       disabled: savingPayments || paymentChanges.size === 0,
-      variant: 'primary' as const,
     },
   ];
 
-  const exportItems: HeaderActionItem[] = [
+  const exportItems: ActionMenuItem[] = [
     {
       label: exportingExcelInscriptions ? 'Descargando...' : 'Inscriptos Excel',
       onClick: handleExcelExportInscriptions,
       disabled: exportingExcelInscriptions,
-      variant: 'success',
     },
     {
       label: exportingExcelResults ? 'Descargando...' : 'Resultados Excel',
       onClick: handleExcelExportResults,
       disabled: exportingExcelResults,
-      variant: 'success',
     },
   ];
 
   return (
-    <div className="leaderboard-page">
-      <div className="leaderboard-header">
-        <div className="header-actions">
-          <button onClick={() => navigate('/tournaments')} className="btn-back">
-            ← Volver a Torneos
-          </button>
-          <HeaderActionDropdown label="Acciones" items={actionItems} />
-          <HeaderActionDropdown label="Exportar" items={exportItems} />
-        </div>
-        
-        <div className="tournament-info">
-          <h1>{tournament?.nombre}</h1>
-          {tournament?.doublePoints && <span className="final-badge" style={{ backgroundColor: '#8e44ad' }}>FECHA DOBLE</span>}
-          {isFinal && <span className="final-badge">RESULTADOS FINALES</span>}
-          <div className="tournament-details">
-            <span className="detail-item">
-              <strong>Campo:</strong> {tournament?.courseName}
-            </span>
-            <span className="detail-item">
-              <strong>Fecha:</strong> {tournament?.fechaInicio ? formatDateSafe(tournament.fechaInicio) : ''}
-            </span>
-            <span className="detail-item">
-              <strong>Estado:</strong> {tournament?.estado === 'IN_PROGRESS' ? 'En Proceso' : tournament?.estado === 'FINALIZED' ? 'Finalizado' : 'Pendiente'}
-            </span>
-            <span className="detail-item">
-              <strong>Jugadores:</strong> {tournament?.currentInscriptos}
-            </span>
-            <span className="detail-item">
-              <strong>Código:</strong> <span className="tournament-code">{tournament?.codigo}</span>
-            </span>
-            <span className="detail-item">
-              <strong>Total Recaudado:</strong> <span style={{ color: '#4CAF50', fontWeight: 'bold' }}>
-                ${formatCurrency(calculateTotalPaid())}
-              </span>
-            </span>
-          </div>
-          {(tournament?.prizes || []).length > 0 && (
-            <div style={{ marginTop: '0.75rem', color: '#7f8c8d', fontSize: '0.95rem' }}>
-              {(tournament?.prizes || []).map((prize) => {
-                const labels: Record<string, string> = {
-                  LONG_DRIVER: 'Long Driver',
-                  BEST_DRIVER: 'Best Driver',
-                  BEST_APPROACH: 'Best Approach',
-                };
-                return (
-                  <div key={prize.id} style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.50rem' }}>
-                    <strong style={{ color: '#2c3e50' }}>{labels[prize.prizeType] || prize.prizeType}:</strong>
-                    {prize.winnerName
-                      ? <span>{prize.winnerName}</span>
-                      : <em>Pendiente</em>
-                    }
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="mx-auto font-brand text-pencil">
+      <Link
+        to="/tournaments"
+        className="inline-flex min-h-11 items-center gap-2 rounded-sm text-base font-semibold text-fairway underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        Volver a Torneos
+      </Link>
 
-      {tournament && tabs.length > 0 && (
-        <Tabs 
-          tabs={tabs} 
-          activeTab={activeTab} 
-          onTabChange={setActiveTab} 
-        />
-      )}
-
-      <div className="search-container" style={{ marginBottom: '1.5rem' }}>
-        <div className="search-input-wrapper" style={{ width: '50%' }}>
-          <input
-            type="text"
-            placeholder="Buscar jugadores por nombre, matrícula o club"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-            style={{
-              width: '100%',
-              padding: '0.75rem 2rem 0.75rem 1rem',
-              fontSize: '1rem',
-              border: '1px solid #e0e0e0',
-              borderRadius: '4px',
-              transition: 'border-color 0.3s',
-            }}
-            onFocus={(e) => e.target.style.borderColor = '#3498db'}
-            onBlur={(e) => e.target.style.borderColor = '#e0e0e0'}
-          />
-          {searchQuery && (
-            <button className="search-clear-btn" onClick={() => setSearchQuery('')} type="button">×</button>
-          )}
-        </div>
-        {searchQuery && (
-          <p style={{ 
-            marginTop: '0.5rem', 
-            fontSize: '0.875rem', 
-            color: '#7f8c8d' 
-          }}>
-            Mostrando {filteredLeaderboard.length} de {filteredByCategory.length} jugadores
+      <header className="mb-6 mt-2 flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-balance break-words text-3xl font-extrabold leading-tight">{tournament?.nombre}</h1>
+          <p className="mt-1 text-lg leading-snug text-pencil-soft">
+            {tournament?.courseName}
+            {tournament?.fechaInicio && `, ${formatDateSafe(tournament.fechaInicio)}`}
           </p>
-        )}
-      </div>
-
-      {error && <div className="error-message">{error}</div>}
-
-      {leaderboard.length === 0 ? (
-        <div className="empty-state">
-          <h2>No hay Jugadores Inscritos</h2>
-          <p>No hay jugadores inscriptos en el torneo</p>
-        </div>
-      ) : (
-        <>
-          <div className="leaderboard-container">
-            <Table 
-              data={filteredLeaderboard} 
-              columns={columns} 
-              actions={actions}
-              emptyMessage="No hay jugadores que coincidan con la búsqueda"
-              getRowKey={(row) => row.playerId}
-            />
-          </div>
-          <div className="update-info">
-            {filteredByCategory.filter(entry => entry.status === 'DELIVERED').length > 0 && (
-              <span style={{ marginLeft: '20px' }}>
-                • Tarjetas entregadas: {filteredByCategory.filter(entry => entry.status === 'DELIVERED').length} de {filteredByCategory.length}
-              </span>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge className={`rounded-sm text-base ${getTournamentStatus(tournament?.estado).className}`}>
+              {getTournamentStatus(tournament?.estado).label}
+            </Badge>
+            {tournament?.doublePoints && (
+              <Badge variant="outline" className="rounded-sm border-pencil-soft bg-white text-base">Fecha doble</Badge>
+            )}
+            {isFinal && (
+              <Badge variant="outline" className="rounded-sm border-pencil-soft bg-white text-base">
+                Resultados finales
+              </Badge>
             )}
           </div>
+          <dl className="mt-4 flex flex-col gap-x-8 gap-y-1 text-base sm:flex-row sm:flex-wrap [&_dd]:font-bold [&_div]:flex [&_div]:gap-2 [&_dt]:text-pencil-soft">
+            <div><dt>Código</dt><dd>{tournament?.codigo}</dd></div>
+            <div><dt>Jugadores</dt><dd>{tournament?.currentInscriptos}</dd></div>
+            <div><dt>Total recaudado</dt><dd className="tabular-nums">${formatCurrency(calculateTotalPaid())}</dd></div>
+            {(tournament?.prizes || []).map((prize) => (
+              <div key={prize.id}>
+                <dt>{PRIZE_LABELS[prize.prizeType] || prize.prizeType}</dt>
+                <dd>{prize.winnerName || 'Pendiente'}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div className="flex shrink-0 gap-3">
+          <ActionMenu items={actionItems} appearance="brand" subject="el torneo" />
+          <ActionMenu items={exportItems} appearance="brand" label="Exportar" />
+        </div>
+      </header>
+
+      {tournament && tabs.length > 0 && (
+        <>
+          <div className="mb-4 md:hidden">
+            <Label htmlFor="leaderboard-category" className="mb-2 block text-base font-semibold">Categoría</Label>
+            <Select
+              id="leaderboard-category"
+              className="h-12 border-pencil-soft bg-white text-base font-semibold"
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value)}
+            >
+              {tabs.map((tab) => (
+                <option key={tab.id} value={tab.id}>{getTabLabel(tab)}</option>
+              ))}
+            </Select>
+          </div>
+          <div role="group" aria-label="Categoría" className="mb-4 hidden flex-wrap gap-2 md:flex">
+            {tabs.map((tab) => (
+              <Button
+                key={tab.id}
+                type="button"
+                variant={activeTab === tab.id ? 'default' : 'outline'}
+                className={`h-11 border text-base ${activeTab === tab.id ? 'border-primary' : 'border-pencil-soft hover:bg-mist'}`}
+                onClick={() => setActiveTab(tab.id)}
+                aria-pressed={activeTab === tab.id}
+              >
+                {getTabLabel(tab)}
+              </Button>
+            ))}
+          </div>
         </>
+      )}
+
+      {leaderboard.length > 0 && (
+        <div className="mb-4 md:max-w-lg">
+          <Label htmlFor="leaderboard-search" className="mb-2 block text-base font-semibold">
+            Buscar por nombre, matrícula o club
+          </Label>
+          <div className="relative">
+            <Input
+              id="leaderboard-search"
+              type="text"
+              inputMode="search"
+              autoComplete="off"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-12 border-pencil-soft bg-white pr-12 text-base"
+            />
+            {searchQuery && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-0.5 top-0.5 size-11 text-pencil-soft [&_svg]:size-5"
+                onClick={() => setSearchQuery('')}
+                aria-label="Borrar búsqueda"
+              >
+                <X />
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-base text-red-800">
+          {error}
+        </div>
+      )}
+
+      {leaderboard.length === 0 ? (
+        !error && (
+          <div className="rounded-md border border-line bg-white px-4 py-10 sm:px-8">
+            <h2 className="text-xl font-bold">Todavía no hay jugadores inscriptos</h2>
+            {canInscribe && (
+              <>
+                <p className="mt-1 text-lg text-pencil-soft">Inscribí al primero para armar la tabla.</p>
+                <Button
+                  className="mt-5 h-12 w-full px-6 text-base font-bold sm:w-auto"
+                  onClick={() => setShowInscriptionModal(true)}
+                >
+                  Inscribir
+                </Button>
+              </>
+            )}
+          </div>
+        )
+      ) : (
+        <>
+          <p className="mb-3 text-base text-pencil-soft" aria-live="polite">
+            {searchQuery
+              ? `Mostrando ${filteredLeaderboard.length} de ${filteredByCategory.length} jugadores.`
+              : `Tarjetas entregadas: ${deliveredCount} de ${filteredByCategory.length}.`}
+          </p>
+          <LeaderboardTable
+            entries={filteredLeaderboard}
+            actions={actions}
+            scores={activeScoreMap}
+            tieBreakPlayerIds={daPlayerIds}
+            showPoints={hasScoringData}
+            showBirdies={hasScoringData && tournament!.scoringConfig!.birdiePoints > 0}
+            showEagles={hasScoringData && tournament!.scoringConfig!.eaglePoints > 0}
+            showAces={hasScoringData && tournament!.scoringConfig!.acePoints > 0}
+            getToPar={getToPar}
+            isPaid={getPaymentStatus}
+            onPaidChange={handlePaymentChange}
+            onOpenScorecard={(row) =>
+              setScorecardRequest({
+                scorecardId: row.scorecardId,
+                playerName: row.playerName,
+                handicapIndex: row.handicapIndex,
+                handicapCourse: row.handicapCourse,
+                tournamentId: tournament?.id,
+              })
+            }
+          />
+        </>
+      )}
+
+      {/* Los pagos marcados no se guardan solos: la barra queda a la vista hasta guardarlos */}
+      {paymentChanges.size > 0 && (
+        <div className="sticky bottom-3 z-30 mt-4 flex items-center justify-between gap-3 rounded-md bg-fairway p-3 pl-4 text-white shadow-lg">
+          <p className="text-base font-semibold leading-tight" aria-live="polite">
+            {paymentChanges.size === 1 ? '1 pago sin guardar' : `${paymentChanges.size} pagos sin guardar`}
+          </p>
+          <Button
+            className="h-12 shrink-0 bg-tee px-5 text-base font-bold text-pencil hover:bg-white"
+            onClick={handleSavePayments}
+            disabled={savingPayments}
+          >
+            {savingPayments ? 'Guardando...' : 'Guardar pagos'}
+          </Button>
+        </div>
       )}
 
       {/* Export Inscriptions Result Modal */}
@@ -1030,28 +958,16 @@ const TournamentLeaderboardPage = () => {
         title="Exportación completada"
         size="medium"
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
-            <button
-              type="button"
-              className="modal-btn modal-btn-primary"
-              onClick={() => setExportResult(null)}
-            >
-              Cerrar
-            </button>
-          </div>
+          <Button className="h-12 w-full text-base font-bold" onClick={() => setExportResult(null)}>
+            Cerrar
+          </Button>
         }
       >
         {exportResult && (
-          <div style={{ lineHeight: 1.8, color: '#5a6c7d' }}>
-            <p style={{ marginBottom: '0.5rem' }}>
-              Torneo Administrativo: <strong>{exportResult.tournamentAdminNombre}</strong>
-            </p>
-            <p style={{ marginBottom: '0.5rem' }}>
-              Inscriptos exportados: <strong style={{ color: '#27ae60' }}>{exportResult.importedCount}</strong>
-            </p>
-            <p style={{ margin: 0 }}>
-              Ya estaban inscriptos: <strong>{exportResult.skippedAlreadyInscribed}</strong>
-            </p>
+          <div className="space-y-2 text-lg">
+            <p>Torneo Administrativo: <strong>{exportResult.tournamentAdminNombre}</strong></p>
+            <p>Inscriptos exportados: <strong>{exportResult.importedCount}</strong></p>
+            <p>Ya estaban inscriptos: <strong>{exportResult.skippedAlreadyInscribed}</strong></p>
           </div>
         )}
       </Modal>
@@ -1086,43 +1002,29 @@ const TournamentLeaderboardPage = () => {
         title="Calcular puntos"
         size="medium"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-cancel" onClick={() => setShowCalculateModal(false)}>
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setShowCalculateModal(false);
-                void handleCalculateScores(recalculateHandicap);
-              }}
-            >
-              Calcular
-            </button>
-          </div>
+          <ModalActions
+            onCancel={() => setShowCalculateModal(false)}
+            onConfirm={() => {
+              setShowCalculateModal(false);
+              void handleCalculateScores(recalculateHandicap);
+            }}
+            confirmLabel="Calcular puntos"
+          />
         }
       >
-        <p style={{ marginBottom: '1rem', color: '#475569', fontSize: '0.9rem' }}>
+        <p className="mb-4 text-lg leading-snug">
           Se van a recalcular las posiciones y los puntos de este torneo.
         </p>
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={recalculateHandicap}
-            onChange={(e) => setRecalculateHandicap(e.target.checked)}
-            style={{ width: '18px', height: '18px', marginTop: '2px', cursor: 'pointer' }}
-          />
-          <span style={{ fontSize: '0.9rem', color: '#34495e' }}>
+        <CheckboxField className="items-start" checked={recalculateHandicap} onChange={setRecalculateHandicap}>
+          <span>
             <strong>Recalcular HCP Course con el HCP Index actual</strong>
-            <br />
-            <span style={{ fontSize: '0.8rem', color: '#7f8c8d' }}>
+            <span className="mt-1 block leading-snug text-pencil-soft">
               Actualiza el HCP Course de las tarjetas entregadas de este torneo y puede cambiar el neto y las
               posiciones. Usalo solo en torneos por finalizar o recién finalizados. No se puede usar si la llave
               de Playoff ya está confirmada.
             </span>
           </span>
-        </label>
+        </CheckboxField>
       </Modal>
 
       <Modal
@@ -1149,46 +1051,38 @@ const TournamentLeaderboardPage = () => {
         }
         size="medium"
         footer={
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '0.75rem',
-              width: '100%',
-            }}
-          >
-            <button
-              type="button"
-              className="modal-btn modal-btn-cancel"
-              onClick={() => !confirmActionLoading && setConfirmDialog(null)}
-              disabled={confirmActionLoading}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="modal-btn modal-btn-primary"
-              onClick={executeConfirmDialog}
-              disabled={confirmActionLoading}
-            >
-              {confirmActionLoading
-                ? 'Procesando…'
-                : confirmDialog?.kind === 'removeInscription'
-                  ? 'Dar de baja'
-                  : confirmDialog?.kind === 'disqualify'
-                    ? 'Descalificar'
-                    : confirmDialog?.kind === 'undoDisqualify'
-                      ? 'Quitar descalificación'
-                      : confirmDialog?.kind === 'cancelScorecard'
-                        ? 'Cancelar tarjeta'
-                        : confirmDialog?.kind === 'undoCancelScorecard'
-                          ? 'Habilitar tarjeta'
-                          : 'Confirmar'}
-            </button>
-          </div>
+          <ModalActions
+            onCancel={() => setConfirmDialog(null)}
+            // «Cancelar» junto a «Cancelar tarjeta» se presta a confusión
+            cancelLabel={confirmDialog?.kind === 'cancelScorecard' ? 'Volver' : 'Cancelar'}
+            onConfirm={executeConfirmDialog}
+            confirmLabel={
+              confirmDialog?.kind === 'finalize'
+                ? 'Finalizar torneo'
+                : confirmDialog?.kind === 'pause'
+                  ? 'Pausar torneo'
+                  : confirmDialog?.kind === 'reopen'
+                    ? 'Habilitar torneo'
+                    : confirmDialog?.kind === 'removeInscription'
+                      ? 'Dar de baja'
+                      : confirmDialog?.kind === 'disqualify'
+                        ? 'Descalificar'
+                        : confirmDialog?.kind === 'undoDisqualify'
+                          ? 'Quitar descalificación'
+                          : confirmDialog?.kind === 'cancelScorecard'
+                            ? 'Cancelar tarjeta'
+                            : 'Habilitar tarjeta'
+            }
+            loading={confirmActionLoading}
+            destructive={
+              confirmDialog?.kind === 'removeInscription' ||
+              confirmDialog?.kind === 'disqualify' ||
+              confirmDialog?.kind === 'cancelScorecard'
+            }
+          />
         }
       >
-        <p style={{ margin: 0, lineHeight: 1.6, color: '#5a6c7d' }}>
+        <p className="text-lg leading-relaxed">
           {confirmDialog?.kind === 'finalize' && tournament && (
             <>
               ¿Finalizar «{tournament.nombre}»? Se cancelarán las tarjetas aún en curso y el torneo
@@ -1202,7 +1096,7 @@ const TournamentLeaderboardPage = () => {
           )}
           {confirmDialog?.kind === 'reopen' && tournament && (
             <>
-              ¿Habilitar «{tournament.nombre}»? El torneo volverá al estado En Proceso y se podrán cargar o
+              ¿Habilitar «{tournament.nombre}»? El torneo volverá al estado En curso y se podrán cargar o
               corregir tarjetas.
             </>
           )}
@@ -1235,257 +1129,42 @@ const TournamentLeaderboardPage = () => {
         </p>
       </Modal>
 
-      {/* Prize Confirmation Modal */}
       {prizeConfirmation && (
-        <div className="modal-overlay" onClick={() => setPrizeConfirmation(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '460px' }}>
-            <div className="modal-header">
-              <h2>Asignar Premio</h2>
-              <button className="modal-close" onClick={() => setPrizeConfirmation(null)}>×</button>
-            </div>
-            <div className="modal-body">
-              <p style={{ margin: 0 }}>
-                ¿Está seguro que desea seleccionar a{' '}
-                <strong>{prizeConfirmation.row.playerName}</strong> como ganador del{' '}
-                <strong>{prizeConfirmation.prizeLabel}</strong>?
-              </p>
-            </div>
-            <div className="modal-footer" style={{ justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button
-                onClick={() => setPrizeConfirmation(null)}
-                className="btn-cancel"
-                disabled={assigningPrize}
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={async () => {
-                  if (!tournament || !prizeConfirmation) return;
-                  try {
-                    setAssigningPrize(true);
-                    await tournamentService.assignPrizeWinner(
-                      tournament.id,
-                      prizeConfirmation.prizeType,
-                      prizeConfirmation.row.inscriptionId
-                    );
-                    setPrizeConfirmation(null);
-                    await loadData();
-                  } catch (err: any) {
-                    setError(err.response?.data?.message || 'Error al asignar ganador');
-                    setPrizeConfirmation(null);
-                  } finally {
-                    setAssigningPrize(false);
-                  }
-                }}
-                className="btn-save"
-                disabled={assigningPrize}
-              >
-                {assigningPrize ? 'Guardando...' : 'Confirmar'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal
+          isOpen
+          onClose={() => {
+            if (!assigningPrize) setPrizeConfirmation(null);
+          }}
+          title="Asignar premio"
+          size="medium"
+          footer={
+            <ModalActions
+              onCancel={() => setPrizeConfirmation(null)}
+              onConfirm={handleAssignPrize}
+              confirmLabel="Asignar premio"
+              loading={assigningPrize}
+              loadingLabel="Guardando..."
+            />
+          }
+        >
+          <p className="text-lg leading-relaxed">
+            ¿Asignar el premio <strong>{prizeConfirmation.prizeLabel}</strong> a{' '}
+            <strong>{prizeConfirmation.row.playerName}</strong>?
+          </p>
+        </Modal>
       )}
 
-      {/* Edit Scorecard Modal */}
       {editingScorecardId && editingScorecard && (
-        <div className="modal-overlay" onClick={handleCloseModal}>
-          <div className="modal-content scorecard-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h2>Editar Tarjeta - {editingScorecard.playerName}</h2>
-                <p className="scorecard-info">
-                  HCP: {editingScorecard.handicapCourse?.toFixed(1)} | Gross:{' '}
-                  {scorecardModalLayout?.totalGross != null && scorecardModalLayout.totalGross > 0
-                    ? scorecardModalLayout.totalGross
-                    : '-'}
-                  {scorecardModalLayout?.neto != null && (
-                    <> | Neto: {Number.isInteger(scorecardModalLayout.neto) ? scorecardModalLayout.neto : scorecardModalLayout.neto.toFixed(1)}</>
-                  )}
-                </p>
-              </div>
-              <button className="modal-close" onClick={handleCloseModal}>×</button>
-            </div>
-            
-            <div className="modal-body">
-              <div className="scorecard-table-wrapper scorecard-modal-table-inner">
-                {scorecardModalLayout && (
-                  <div className="scorecard-table-container">
-                    <table className="scorecard-table">
-                      <tbody>
-                        {scorecardModalLayout.hasBackNine ? (
-                          <>
-                            <tr className="handicap-row">
-                              <td className="sticky-col label-cell">HCP</td>
-                              {scorecardModalLayout.frontNine.map((holeScore) => (
-                                <td key={holeScore.id} className="hcp-cell">
-                                  -
-                                </td>
-                              ))}
-                              <td className="subtotal-cell hcp-cell"></td>
-                              {scorecardModalLayout.backNine.map((holeScore) => (
-                                <td key={holeScore.id} className="hcp-cell">
-                                  -
-                                </td>
-                              ))}
-                              <td className="subtotal-cell hcp-cell"></td>
-                              <td></td>
-                              <td></td>
-                            </tr>
-                            <tr className="par-row">
-                              <td className="sticky-col label-cell">PAR</td>
-                              {scorecardModalLayout.frontNine.map((holeScore) => (
-                                <td key={holeScore.id} className="par-cell">
-                                  {holeScore.par}
-                                </td>
-                              ))}
-                              <td className="subtotal-cell par-cell">{scorecardModalLayout.frontPar}</td>
-                              {scorecardModalLayout.backNine.map((holeScore) => (
-                                <td key={holeScore.id} className="par-cell">
-                                  {holeScore.par}
-                                </td>
-                              ))}
-                              <td className="subtotal-cell par-cell">{scorecardModalLayout.backPar}</td>
-                              <td className="total-cell final-total-cell">{scorecardModalLayout.totalParSum}</td>
-                              <td className="total-cell final-total-cell"></td>
-                            </tr>
-                            <tr className="hoyo-row">
-                              <td className="sticky-col label-cell">HOYO</td>
-                              {scorecardModalLayout.frontNine.map((holeScore) => (
-                                <td key={holeScore.id} className="hoyo-cell">
-                                  {holeScore.numeroHoyo}
-                                </td>
-                              ))}
-                              <td className="subtotal-cell hoyo-cell">IDA</td>
-                              {scorecardModalLayout.backNine.map((holeScore) => (
-                                <td key={holeScore.id} className="hoyo-cell">
-                                  {holeScore.numeroHoyo}
-                                </td>
-                              ))}
-                              <td className="subtotal-cell hoyo-cell">VTA</td>
-                              <td className="total-cell final-total-cell">GROSS</td>
-                              <td className="total-cell final-total-cell">NETO</td>
-                            </tr>
-                            <tr className="score-row player-row">
-                              <td className="sticky-col label-cell player-label">TU</td>
-                              {scorecardModalLayout.frontNine.map((holeScore) => (
-                                <td key={holeScore.id}>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    max="15"
-                                    value={holeScore.golpesPropio ?? ''}
-                                    onChange={(e) => handleScoreChange(holeScore.id, e.target.value)}
-                                    className={`score-input ${getScoreShapeClassName(getScoreShapeKind(holeScore.golpesPropio, holeScore.par), 'semantic')}`}
-                                  />
-                                </td>
-                              ))}
-                              <td className="subtotal-cell score-total">
-                                {scorecardModalLayout.frontGross || '-'}
-                              </td>
-                              {scorecardModalLayout.backNine.map((holeScore) => (
-                                <td key={holeScore.id}>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    max="15"
-                                    value={holeScore.golpesPropio ?? ''}
-                                    onChange={(e) => handleScoreChange(holeScore.id, e.target.value)}
-                                    className={`score-input ${getScoreShapeClassName(getScoreShapeKind(holeScore.golpesPropio, holeScore.par), 'semantic')}`}
-                                  />
-                                </td>
-                              ))}
-                              <td className="subtotal-cell score-total">
-                                {scorecardModalLayout.backGross || '-'}
-                              </td>
-                              <td className="total-cell score-total">
-                                {scorecardModalLayout.totalGross || '-'}
-                              </td>
-                              <td className="total-cell score-total neto-cell">
-                                {scorecardModalLayout.neto != null ? scorecardModalLayout.neto : '-'}
-                              </td>
-                            </tr>
-                          </>
-                        ) : (
-                          <>
-                            <tr className="par-row">
-                              <td className="sticky-col label-cell">PAR</td>
-                              {scorecardModalLayout.sorted.map((holeScore) => (
-                                <td key={holeScore.id} className="par-cell">
-                                  {holeScore.par}
-                                </td>
-                              ))}
-                              <td className="total-cell final-total-cell">{scorecardModalLayout.totalParSum}</td>
-                              <td className="total-cell final-total-cell"></td>
-                            </tr>
-                            <tr className="hoyo-row">
-                              <td className="sticky-col label-cell">HOYO</td>
-                              {scorecardModalLayout.sorted.map((holeScore) => (
-                                <td key={holeScore.id} className="hoyo-cell">
-                                  {holeScore.numeroHoyo}
-                                </td>
-                              ))}
-                              <td className="total-cell final-total-cell">GROSS</td>
-                              <td className="total-cell final-total-cell">NETO</td>
-                            </tr>
-                            <tr className="score-row player-row">
-                              <td className="sticky-col label-cell player-label">TU</td>
-                              {scorecardModalLayout.sorted.map((holeScore) => (
-                                <td key={holeScore.id}>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    max="15"
-                                    value={holeScore.golpesPropio ?? ''}
-                                    onChange={(e) => handleScoreChange(holeScore.id, e.target.value)}
-                                    className={`score-input ${getScoreShapeClassName(getScoreShapeKind(holeScore.golpesPropio, holeScore.par), 'semantic')}`}
-                                  />
-                                </td>
-                              ))}
-                              <td className="total-cell score-total">
-                                {scorecardModalLayout.totalGross || '-'}
-                              </td>
-                              <td className="total-cell score-total neto-cell">
-                                {scorecardModalLayout.neto != null ? scorecardModalLayout.neto : '-'}
-                              </td>
-                            </tr>
-                          </>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
-            
-            <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: editingScorecard.holeScores.every(hs => hs.golpesPropio != null && hs.golpesPropio > 0) ? 'pointer' : 'not-allowed', color: editingScorecard.holeScores.every(hs => hs.golpesPropio != null && hs.golpesPropio > 0) ? '#2c3e50' : '#bdc3c7' }}>
-                  <input
-                    type="checkbox"
-                    checked={markAsDelivered}
-                    onChange={(e) => setMarkAsDelivered(e.target.checked)}
-                    disabled={!editingScorecard.holeScores.every(hs => hs.golpesPropio != null && hs.golpesPropio > 0) || editingScorecard.status === 'DELIVERED'}
-                    style={{ width: '18px', height: '18px', cursor: 'inherit' }}
-                  />
-                  Entregada
-                </label>
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <button onClick={handleCloseModal} className="btn-modal-cancel">
-                  Cancelar
-                </button>
-                <button 
-                  onClick={handleSaveScorecard} 
-                  className="btn-save"
-                  disabled={savingScorecard}
-                >
-                  {savingScorecard ? 'Guardando...' : 'Guardar Cambios'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <EditScorecardModal
+          scorecard={editingScorecard}
+          markAsDelivered={markAsDelivered}
+          saving={savingScorecard}
+          error={scorecardError}
+          onScoreChange={handleScoreChange}
+          onMarkAsDeliveredChange={setMarkAsDelivered}
+          onSave={handleSaveScorecard}
+          onClose={handleCloseModal}
+        />
       )}
 
       <PublicScorecardModal request={scorecardRequest} onClose={() => setScorecardRequest(null)} />

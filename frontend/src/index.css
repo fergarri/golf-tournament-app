@@ -21,6 +21,15 @@
   --color-input: hsl(214.3 31.8% 91.4%);
   --color-ring: hsl(155 60% 28%);
   --radius: 0.5rem;
+
+  /* Marca Golfero (inicio y login) */
+  --color-fairway: #1a3c2e;
+  --color-mist: #e8f0ea;
+  --color-pencil: #14231c;
+  --color-pencil-soft: #465a4f;
+  --color-line: #c5d3ca;
+  --color-tee: #f4c430;
+  --font-brand: 'Overpass Variable', system-ui, sans-serif;
 }
 
 @layer base {

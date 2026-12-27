@@ -1,14 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { tournamentService } from '../services/tournamentService';
 import { courseService } from '../services/courseService';
 import { Tournament, Course, TournamentCategory } from '../types';
-import Table, { TableAction } from '../components/Table';
+import { TableAction } from '../components/Table';
+import ModalActions from '../components/ModalActions';
+import TournamentForm from '../components/TournamentForm';
+import TournamentTable from '../components/TournamentTable';
+import { Button } from '../components/ui/button';
 import Pagination from '../components/Pagination';
 import Modal from '../components/Modal';
 import ResultsMessageModal from '../components/ResultsMessageModal';
 import ManualInscriptionModal from '../components/ManualInscriptionModal';
-import { formatDateSafe } from '../utils/dateUtils';
 import { buildResultsShareMessage } from '../utils/resultsMessage';
 import { useAuth } from '../hooks/useAuth';
 import '../components/Form.css';
@@ -25,6 +28,8 @@ const TournamentsPage = () => {
   const [loading, setLoading] = useState(true);
   const [listReady, setListReady] = useState(false);
   const [error, setError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const listRequestId = useRef(0);
   const [showModal, setShowModal] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
@@ -141,6 +146,7 @@ const TournamentsPage = () => {
   }, [loadTournaments]);
 
   const handleCreate = () => {
+    setFormError('');
     setEditingTournament(null);
     setFormData({
       nombre: '',
@@ -155,6 +161,7 @@ const TournamentsPage = () => {
       horarioInicio: '00:00',
       horarioCierre: '',
       limiteInscriptos: '',
+      valorInscripcion: '',
       doublePoints: false,
       controlCruzado: false,
       prizes: [] as string[],
@@ -164,6 +171,7 @@ const TournamentsPage = () => {
   };
 
   const handleEdit = (tournament: Tournament) => {
+    setFormError('');
     setEditingTournament(tournament);
     setFormData({
       nombre: tournament.nombre,
@@ -192,15 +200,17 @@ const TournamentsPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
     if (!formData.horarioInicio) {
-      setError('El horario de inicio es obligatorio.');
+      setFormError('El horario de inicio es obligatorio.');
       return;
     }
     if (formData.horarioCierre && formData.horarioInicio >= formData.horarioCierre) {
-      setError('El horario de inicio debe ser anterior al horario de cierre.');
+      setFormError('El horario de inicio debe ser anterior al horario de cierre.');
       return;
     }
     try {
+      setSaving(true);
       const payload = {
         ...formData,
         courseId: parseInt(formData.courseId),
@@ -237,7 +247,9 @@ const TournamentsPage = () => {
         }
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error saving tournament');
+      setFormError(err.response?.data?.message || 'No se pudo guardar el torneo');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -308,7 +320,7 @@ const TournamentsPage = () => {
       setShowLinkModal(true);
       loadTournaments();
     } catch (err: any) {
-      const message = err.response?.data?.message || 'Error starting tournament';
+      const message = err.response?.data?.message || 'No se pudo iniciar el torneo';
       if (message.startsWith('Imposible iniciar el torneo')) {
         setStartBlockedMessage(message);
         setShowStartBlockedModal(true);
@@ -344,97 +356,6 @@ const TournamentsPage = () => {
   const getPlayShareText = (tournament: Pick<Tournament, 'codigo' | 'nombre'>) => {
     return `Tarjetas Torneo ${tournament.nombre}\n${getPlayLink(tournament.codigo)}`;
   };
-
-  const addCategory = () => {
-    setFormData({
-      ...formData,
-      categories: [...formData.categories, { nombre: '', handicapMin: 0, handicapMax: 54, sexoCategoria: 'X' }],
-    });
-  };
-
-  const updateCategory = (index: number, field: keyof TournamentCategory, value: any) => {
-    const newCategories = [...formData.categories];
-    newCategories[index] = { ...newCategories[index], [field]: value };
-    setFormData({ ...formData, categories: newCategories });
-  };
-
-  // Manejador especial para el input de valor de inscripción con formato automático
-  const handleValorInscripcionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.target.value;
-    
-    // Permitir solo números, punto, coma y teclas de control
-    const cleaned = input.replace(/[^\d,]/g, '');
-    
-    // Si está vacío, actualizar con string vacío
-    if (!cleaned) {
-      setFormData({ ...formData, valorInscripcion: '' });
-      return;
-    }
-    
-    // Separar parte entera y decimal
-    const parts = cleaned.split(',');
-    let integerPart = parts[0];
-    let decimalPart = parts[1] || '';
-    
-    // Limitar decimales a 2 dígitos
-    if (decimalPart.length > 2) {
-      decimalPart = decimalPart.substring(0, 2);
-    }
-    
-    // Formatear parte entera con separador de miles (punto)
-    integerPart = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    
-    // Construir valor formateado
-    let formatted = integerPart;
-    if (parts.length > 1) {
-      formatted += ',' + decimalPart;
-    }
-    
-    setFormData({ ...formData, valorInscripcion: formatted });
-  };
-
-  const removeCategory = (index: number) => {
-    setFormData({
-      ...formData,
-      categories: formData.categories.filter((_: any, i: number) => i !== index),
-    });
-  };
-
-  const selectedCourse = courses.find((c) => c.id === parseInt(formData.courseId));
-
-  const columns = [
-    {
-      header: 'Nombre',
-      accessor: (row: Tournament) => (
-        <Link
-          to={
-            row.tipo === 'FRUTALES'
-              ? `/tournaments/${row.id}/frutales-leaderboard`
-              : `/tournaments/${row.id}/leaderboard`
-          }
-          className="tournament-name-link"
-        >
-          {row.nombre}
-        </Link>
-      ),
-      sortValue: (row: Tournament) => row.nombre,
-      truncate: true,
-    },
-    { header: 'Código', accessor: 'codigo' as keyof Tournament },
-    { header: 'Campo', accessor: 'courseName' as keyof Tournament },
-    { header: 'Tipo', accessor: 'tipo' as keyof Tournament },
-    { header: 'Fecha Inicio', accessor: (row: Tournament) => formatDateSafe(row.fechaInicio), sortValue: (row: Tournament) => row.fechaInicio ?? '' },
-    { header: 'Inscriptos', accessor: (row: Tournament) => `${row.currentInscriptos}${row.limiteInscriptos ? `/${row.limiteInscriptos}` : ''}`, sortValue: (row: Tournament) => row.currentInscriptos },
-    { 
-      header: 'Estado', 
-      accessor: (row: Tournament) => (
-        <span className={`status-badge status-${row.estado?.toLowerCase()}`}>
-          {row.estado || 'PENDIENTE'}
-        </span>
-      ),
-      sortValue: (row: Tournament) => row.estado ?? '',
-    },
-  ];
 
   const tournamentActions: TableAction<Tournament>[] = [
     {
@@ -508,21 +429,30 @@ const TournamentsPage = () => {
     },
   ];
 
-  if (!listReady) return <div className="loading">Cargando torneos...</div>;
+  if (!listReady) return <p className="py-10 text-center font-brand text-lg text-pencil-soft">Cargando torneos...</p>;
 
   return (
-    <div>
-      <div className="page-header">
-        <h1>Torneos</h1>
-        <button onClick={handleCreate} className="btn btn-primary">
-          Crear Torneo
-        </button>
+    <div className="font-brand text-pencil">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-3xl font-extrabold leading-tight">Torneos</h1>
+        <Button onClick={handleCreate} className="h-12 px-6 text-base font-bold">
+          Crear torneo
+        </Button>
       </div>
 
-      {error && <div className="error-message">{error}</div>}
+      {error && (
+        <div role="alert" className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-base text-red-800">
+          {error}
+        </div>
+      )}
 
       <div className={loading ? 'tournaments-table-loading' : undefined}>
-        <Table data={tournaments} columns={columns} actions={tournamentActions} />
+        <TournamentTable
+          tournaments={tournaments}
+          actions={tournamentActions}
+          emptyMessage="Todavía no hay torneos. Creá el primero para empezar."
+          showType
+        />
       </div>
 
       <Pagination
@@ -554,43 +484,24 @@ const TournamentsPage = () => {
         }
         size="medium"
         footer={
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '0.75rem',
-              width: '100%',
-            }}
-          >
-            <button
-              type="button"
-              className="modal-btn modal-btn-cancel"
-              onClick={() => !tournamentConfirmLoading && setTournamentConfirm(null)}
-              disabled={tournamentConfirmLoading}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="modal-btn modal-btn-primary"
-              onClick={executeTournamentConfirm}
-              disabled={tournamentConfirmLoading}
-              style={
-                tournamentConfirm?.type === 'delete'
-                  ? { backgroundColor: '#c0392b', color: '#fff', border: 'none' }
-                  : undefined
-              }
-            >
-              {tournamentConfirmLoading
-                ? 'Procesando…'
-                : tournamentConfirm?.type === 'delete'
-                  ? 'Eliminar'
-                  : 'Confirmar'}
-            </button>
-          </div>
+          <ModalActions
+            onCancel={() => setTournamentConfirm(null)}
+            onConfirm={executeTournamentConfirm}
+            confirmLabel={
+              tournamentConfirm?.type === 'finalize'
+                ? 'Finalizar torneo'
+                : tournamentConfirm?.type === 'reopen'
+                  ? 'Habilitar torneo'
+                  : tournamentConfirm?.type === 'pause'
+                    ? 'Pausar torneo'
+                    : 'Eliminar torneo'
+            }
+            loading={tournamentConfirmLoading}
+            destructive={tournamentConfirm?.type === 'delete'}
+          />
         }
       >
-        <p style={{ margin: 0, lineHeight: 1.6, color: '#5a6c7d' }}>
+        <p className="text-lg leading-relaxed">
           {tournamentConfirm?.type === 'finalize' && (
             <>
               ¿Finalizar «{tournamentConfirm.tournament.nombre}»? Se cerrará el torneo y se mostrarán los
@@ -599,7 +510,7 @@ const TournamentsPage = () => {
           )}
           {tournamentConfirm?.type === 'reopen' && (
             <>
-              ¿Habilitar «{tournamentConfirm.tournament.nombre}»? El torneo volverá al estado En Proceso y se
+              ¿Habilitar «{tournamentConfirm.tournament.nombre}»? El torneo volverá al estado En curso y se
               podrán cargar o corregir tarjetas.
             </>
           )}
@@ -617,25 +528,6 @@ const TournamentsPage = () => {
         </p>
       </Modal>
 
-      <Modal
-        isOpen={showCopyLinkModal}
-        onClose={() => setShowCopyLinkModal(false)}
-        title="Link Copiado"
-        size="medium"
-      >
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            <div style={{ fontSize: '3rem', color: '#27ae60', marginBottom: '1rem' }}>✓</div>
-            <p>Link copiado al portapapeles</p>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-            <button onClick={() => setShowCopyLinkModal(false)} className="btn btn-primary">
-              Cerrar
-            </button>
-          </div>
-        </div>
-      </Modal>
-
       <ResultsMessageModal
         message={resultsMessageModal}
         onClose={() => setResultsMessageModal(null)}
@@ -647,318 +539,43 @@ const TournamentsPage = () => {
         title="No es posible iniciar el torneo"
         size="medium"
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
-            <button type="button" onClick={() => setShowStartBlockedModal(false)} className="btn btn-primary">
-              Entendido
-            </button>
-          </div>
+          <Button className="h-12 w-full text-base font-bold" onClick={() => setShowStartBlockedModal(false)}>
+            Entendido
+          </Button>
         }
       >
-        <p style={{ margin: 0 }}>{startBlockedMessage}</p>
+        <p className="text-lg leading-relaxed">{startBlockedMessage}</p>
       </Modal>
 
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
-        title={editingTournament ? 'Editar Torneo' : 'Crear Torneo'}
+        title={editingTournament ? 'Editar torneo' : 'Crear torneo'}
         size="large"
         footer={
-          <div className="form-actions" style={{ marginTop: 0, paddingTop: 0, borderTop: 'none' }}>
-            <button type="button" onClick={() => setShowModal(false)} className="btn btn-cancel">
-              Cancelar
-            </button>
-            <button type="submit" form="tournament-form" className="btn btn-primary">
-              {editingTournament ? 'Actualizar' : 'Crear'}
-            </button>
-          </div>
+          <>
+            {formError && (
+              <p role="alert" className="mb-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-base text-red-800">
+                {formError}
+              </p>
+            )}
+            <ModalActions
+              onCancel={() => setShowModal(false)}
+              form="tournament-form"
+              confirmLabel={editingTournament ? 'Guardar cambios' : 'Crear torneo'}
+              loading={saving}
+              loadingLabel="Guardando..."
+            />
+          </>
         }
       >
-        <form id="tournament-form" onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Nombre del Torneo *</label>
-            <input
-              type="text"
-              value={formData.nombre}
-              onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>Tipo *</label>
-              <select
-                value={formData.tipo}
-                onChange={(e) => {
-                  const newTipo = e.target.value;
-                  setFormData({
-                    ...formData,
-                    tipo: newTipo,
-                    doublePoints: newTipo === 'FRUTALES' ? formData.doublePoints : false,
-                    categories: newTipo === 'FRUTALES'
-                      ? []
-                      : (formData.categories.length === 0
-                          ? [{ nombre: 'General', handicapMin: 0, handicapMax: 54, sexoCategoria: 'X' }]
-                          : formData.categories),
-                  });
-                }}
-                required
-              >
-                <option value="CLASICO">Clásico</option>
-                <option value="FRUTALES">Frutales</option>
-              </select>
-              {formData.tipo === 'FRUTALES' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={formData.doublePoints || false}
-                    onChange={(e) => setFormData({ ...formData, doublePoints: e.target.checked })}
-                    style={{ width: '18px', height: '18px' }}
-                  />
-                  Fecha Doble (doble puntaje en todos los conceptos)
-                </label>
-              )}
-            </div>
-            <div className="form-group">
-              <label>Modalidad de Puntuación *</label>
-              <select
-                value={formData.modalidad}
-                onChange={(e) => setFormData({ ...formData, modalidad: e.target.value })}
-                required
-              >
-                <option value="MEDAL_PLAY">Medal Play</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label>Premios</label>
-            <div style={{ display: 'block', flexDirection: 'row', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {[
-                { type: 'LONG_DRIVER', label: 'Long Driver' },
-                { type: 'BEST_DRIVER', label: 'Best Driver' },
-                { type: 'BEST_APPROACH', label: 'Best Approach' },
-              ].map(({ type, label }) => (
-                <label key={type} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginRight: '15%' }}>
-                  <input
-                    type="checkbox"
-                    checked={(formData.prizes || []).includes(type)}
-                    onChange={(e) => {
-                      const current: string[] = formData.prizes || [];
-                      setFormData({
-                        ...formData,
-                        prizes: e.target.checked
-                          ? [...current, type]
-                          : current.filter((p: string) => p !== type),
-                      });
-                    }}
-                    style={{ width: '18px', height: '18px' }}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label>Control cruzado de hoyos</label>
-            <div style={{ display: 'flex', flexDirection: 'row', gap: '1rem', flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={formData.controlCruzado || false}
-                  onChange={(e) => setFormData({ ...formData, controlCruzado: e.target.checked })}
-                  style={{ width: '18px', height: '18px' }}
-                />
-                Obligatorio
-              </label>
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>Campo de Golf *</label>
-              <select
-                value={formData.courseId}
-                onChange={(e) => setFormData({ ...formData, courseId: e.target.value, teeMasculinoId: '', teeFemeninoId: '' })}
-                required
-              >
-                <option value="">Seleccionar un campo</option>
-                {courses.map((course) => (
-                  <option key={course.id} value={course.id}>
-                    {course.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label>Cantidad de Hoyos a Jugar</label>
-              <select
-                value={formData.cantidadHoyosJuego}
-                onChange={(e) => setFormData({ ...formData, cantidadHoyosJuego: e.target.value })}
-              >
-                <option value="">Definir más adelante</option>
-                <option value="9">9 Hoyos</option>
-                <option value="18">18 Hoyos</option>
-              </select>
-            </div>
-          </div>
-
-          {selectedCourse && selectedCourse.tees && selectedCourse.tees.length > 0 && (
-            <div className="form-row">
-              <div className="form-group">
-                <label>Tee de Salida Masculino</label>
-                <select
-                  value={formData.teeMasculinoId}
-                  onChange={(e) => setFormData({ ...formData, teeMasculinoId: e.target.value })}
-                >
-                  <option value="">Definir más adelante</option>
-                  {selectedCourse.tees
-                    .filter((tee) => tee.active && (tee.genero ?? 'M') === 'M')
-                    .map((tee) => (
-                      <option key={tee.id} value={tee.id}>
-                        {tee.nombre} {tee.grupo ? `(${tee.grupo})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label>Tee de Salida Femenino</label>
-                <select
-                  value={formData.teeFemeninoId}
-                  onChange={(e) => setFormData({ ...formData, teeFemeninoId: e.target.value })}
-                >
-                  <option value="">Definir más adelante</option>
-                  {selectedCourse.tees
-                    .filter((tee) => tee.active && tee.genero === 'F')
-                    .map((tee) => (
-                      <option key={tee.id} value={tee.id}>
-                        {tee.nombre} {tee.grupo ? `(${tee.grupo})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            </div>
-          )}
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>Fecha de Torneo *</label>
-              <input
-                type="date"
-                value={formData.fechaInicio}
-                onChange={(e) => setFormData({ ...formData, fechaInicio: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group"></div>
-            <div className="form-group">
-              <label>Horario de Inicio *</label>
-              <input
-                type="time"
-                value={formData.horarioInicio || ''}
-                onChange={(e) => setFormData({ ...formData, horarioInicio: e.target.value })}
-                required
-              />
-              <small style={{ color: '#666', fontSize: '0.75rem' }}>
-                Al llegar este horario el torneo se inicia automáticamente y los jugadores pueden acceder a su tarjeta.
-              </small>
-            </div>
-            <div className="form-group">
-              <label>Horario de Cierre</label>
-              <input
-                type="time"
-                value={formData.horarioCierre || ''}
-                onChange={(e) => setFormData({ ...formData, horarioCierre: e.target.value })}
-                placeholder="Ej: 19:00"
-              />
-              <small style={{ color: '#666', fontSize: '0.75rem' }}>
-                Opcional. Al llegar este horario el torneo se finaliza y los puntos se calculan automáticamente.
-              </small>
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label>Máximo de Inscriptos</label>
-              <input
-                type="number"
-                value={formData.limiteInscriptos}
-                onChange={(e) => setFormData({ ...formData, limiteInscriptos: e.target.value })}
-                placeholder="Dejar vacío para ilimitado"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Valor de Inscripción</label>
-              <input
-                type="text"
-                value={formData.valorInscripcion}
-                onChange={handleValorInscripcionChange}
-                placeholder="Ej: 1.500,00"
-                inputMode="decimal"
-              />
-            </div>
-          </div>
-
-          {formData.tipo !== 'FRUTALES' && (
-          <div className="form-group">
-            <label>Categorías (HCP Index)</label>
-            {formData.categories.map((category: TournamentCategory, index: number) => (
-              <div key={index} className="category-row" style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                <input
-                  type="text"
-                  placeholder="Nombre de la categoría"
-                  value={category.nombre}
-                  onChange={(e) => updateCategory(index, 'nombre', e.target.value)}
-                  required
-                  style={{ flex: 2 }}
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  placeholder="Índice mín"
-                  value={category.handicapMin}
-                  onChange={(e) => updateCategory(index, 'handicapMin', parseFloat(e.target.value))}
-                  required
-                  style={{ flex: 1 }}
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  placeholder="Índice máx"
-                  value={category.handicapMax}
-                  onChange={(e) => updateCategory(index, 'handicapMax', parseFloat(e.target.value))}
-                  required
-                  style={{ flex: 1 }}
-                />
-                <select
-                  value={category.sexoCategoria || 'X'}
-                  onChange={(e) => updateCategory(index, 'sexoCategoria', e.target.value as 'M' | 'F' | 'X')}
-                  style={{ flex: 1 }}
-                >
-                  <option value="X">Mixta</option>
-                  <option value="M">Solo M</option>
-                  <option value="F">Solo F</option>
-                </select>
-                {formData.categories.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeCategory(index)}
-                    className="btn btn-danger"
-                    style={{ padding: '0.75rem' }}
-                  >
-                    Eliminar
-                  </button>
-                )}
-              </div>
-            ))}
-            <button type="button" onClick={addCategory} className="btn btn-secondary" style={{ marginTop: '0.5rem' }}>
-              Agregar Categoría
-            </button>
-          </div>
-          )}
-        </form>
+        <TournamentForm
+          id="tournament-form"
+          formData={formData}
+          courses={courses}
+          onChange={setFormData}
+          onSubmit={handleSubmit}
+        />
       </Modal>
 
       {createdTournament && (
@@ -968,36 +585,25 @@ const TournamentsPage = () => {
             setShowCreatedModal(false);
             setCreatedTournament(null);
           }}
-          title="Torneo Creado Exitosamente"
+          title="Torneo creado"
           size="medium"
+          footer={
+            <Button
+              className="h-12 w-full text-base font-bold"
+              onClick={() => copyLink(getInscriptionShareText(createdTournament))}
+            >
+              Copiar link de inscripción
+            </Button>
+          }
         >
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '3rem', color: '#27ae60', marginBottom: '1rem' }}>✓</div>
-            <h3 style={{ marginBottom: '1rem', color: '#2c3e50' }}>
-              {createdTournament.nombre}
-            </h3>
-            <p style={{ color: '#7f8c8d', marginBottom: '1.5rem' }}>
-              Código del Torneo: <strong style={{ color: '#2c3e50', fontFamily: 'monospace', fontSize: '1.2rem' }}>{createdTournament.codigo}</strong>
-            </p>
-            
-            <div style={{ marginBottom: '2rem' }}>
-              <h4 style={{ marginBottom: '0.5rem', color: '#2c3e50' }}>Link de Inscripción</h4>
-              <p style={{ color: '#7f8c8d', fontSize: '0.9rem', marginBottom: '0.5rem' }}>
-                Comparte este link con los jugadores para inscribirse:
-              </p>
-              <div style={{ backgroundColor: '#f8f9fa', padding: '1rem', borderRadius: '6px', marginBottom: '0.5rem', wordBreak: 'break-all', whiteSpace: 'pre-line' }}>
-                <code style={{ fontSize: '0.9rem', color: '#2c3e50' }}>
-                  {getInscriptionShareText(createdTournament)}
-                </code>
-              </div>
-              <button 
-                onClick={() => copyLink(getInscriptionShareText(createdTournament))} 
-                className="btn btn-secondary"
-              >
-                Copiar Link de Inscripción
-              </button>
-            </div>
-          </div>
+          <h3 className="break-words text-2xl font-extrabold leading-tight">{createdTournament.nombre}</h3>
+          <p className="mt-2 text-lg">
+            Código: <strong>{createdTournament.codigo}</strong>
+          </p>
+          <p className="mt-5 text-base text-pencil-soft">Compartí este link para que los jugadores se inscriban:</p>
+          <p className="mt-2 whitespace-pre-line break-all rounded-md bg-mist p-4 text-base">
+            {getInscriptionShareText(createdTournament)}
+          </p>
         </Modal>
       )}
 
@@ -1008,42 +614,26 @@ const TournamentsPage = () => {
             setShowLinkModal(false);
             setSelectedTournamentForLink(null);
           }}
-          title="Torneo Iniciado"
+          title="Torneo iniciado"
           size="medium"
-        >
-          <div style={{ textAlign: 'center' }}>
-            <div className="success-icon" style={{ fontSize: '3rem', color: '#27ae60', marginBottom: '1rem' }}>
-              ✓
-            </div>
-            <h3 style={{ marginBottom: '1rem', color: '#2c3e50' }}>
-              {selectedTournamentForLink.nombre} está ahora activo!
-            </h3>
-            <p style={{ color: '#7f8c8d', marginBottom: '1.5rem' }}>
-              Comparte este link con los jugadores para que puedan acceder a sus tarjetas de puntuación:
-            </p>
-            <div style={{ 
-              backgroundColor: '#f8f9fa', 
-              padding: '1rem', 
-              borderRadius: '6px', 
-              marginBottom: '1rem',
-              wordBreak: 'break-all',
-              whiteSpace: 'pre-line'
-            }}>
-              <code style={{ fontSize: '1rem', color: '#2c3e50' }}>
-                {getPlayShareText(selectedTournamentForLink)}
-              </code>
-            </div>
-            <button 
-              onClick={() => copyLink(getPlayShareText(selectedTournamentForLink))} 
-              className="btn btn-primary"
-              style={{ marginBottom: '1rem' }}
+          footer={
+            <Button
+              className="h-12 w-full text-base font-bold"
+              onClick={() => copyLink(getPlayShareText(selectedTournamentForLink))}
             >
-              Copiar Link al Portapapeles
-            </button>
-            <p style={{ color: '#7f8c8d', fontSize: '0.9rem' }}>
-              Los jugadores necesitarán ingresar su número de matrícula para acceder a su tarjeta de puntuación
-            </p>
-          </div>
+              Copiar link de tarjetas
+            </Button>
+          }
+        >
+          <h3 className="break-words text-2xl font-extrabold leading-tight">
+            {selectedTournamentForLink.nombre} está en curso
+          </h3>
+          <p className="mt-4 text-base text-pencil-soft">
+            Compartí este link para que los jugadores abran su tarjeta. Van a necesitar su matrícula.
+          </p>
+          <p className="mt-2 whitespace-pre-line break-all rounded-md bg-mist p-4 text-base">
+            {getPlayShareText(selectedTournamentForLink)}
+          </p>
         </Modal>
       )}
 
@@ -1062,6 +652,16 @@ const TournamentsPage = () => {
           }}
         />
       )}
+
+      {/* Va al final para quedar por encima del modal desde el que se copia */}
+      <Modal
+        isOpen={showCopyLinkModal}
+        onClose={() => setShowCopyLinkModal(false)}
+        title="Link copiado"
+        message="Ya podés pegarlo en un mensaje para los jugadores."
+        type="success"
+        confirmText="Cerrar"
+      />
     </div>
   );
 };

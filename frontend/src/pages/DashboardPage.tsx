@@ -1,22 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { tournamentService } from '../services/tournamentService';
 import { Tournament } from '../types';
-import Table, { TableAction } from '../components/Table';
+import { TableAction } from '../components/Table';
+import TournamentTable from '../components/TournamentTable';
 import Modal from '../components/Modal';
 import { Button } from '../components/ui/button';
-import { Card, CardContent } from '../components/ui/card';
-import { Badge } from '../components/ui/badge';
-import { formatDateSafe } from '../utils/dateUtils';
-import { Trophy, Users, Link2, Copy, CheckCircle2 } from 'lucide-react';
-import '../components/Form.css';
-
-const statusBadge = (estado: string) => {
-  if (estado === 'IN_PROGRESS') return <Badge variant="success">En curso</Badge>;
-  if (estado === 'PENDING') return <Badge variant="warning">Pendiente</Badge>;
-  if (estado === 'FINALIZED') return <Badge variant="secondary">Finalizado</Badge>;
-  return <Badge variant="outline">{estado}</Badge>;
-};
+import { Link2, Copy, CheckCircle2 } from 'lucide-react';
 
 const DashboardPage = () => {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
@@ -33,6 +23,7 @@ const DashboardPage = () => {
     message: string;
     type: 'info' | 'success' | 'warning' | 'error' | 'confirm';
     onConfirm?: () => void;
+    confirmText?: string;
   }>({ title: '', message: '', type: 'info' });
 
   useEffect(() => { loadTournaments(); }, []);
@@ -82,9 +73,10 @@ const DashboardPage = () => {
     title: string,
     message: string,
     type: 'info' | 'success' | 'warning' | 'error' | 'confirm',
-    onConfirm?: () => void
+    onConfirm?: () => void,
+    confirmText?: string
   ) => {
-    setModalConfig({ title, message, type, onConfirm });
+    setModalConfig({ title, message, type, onConfirm, confirmText });
     setModalOpen(true);
   };
 
@@ -112,7 +104,8 @@ const DashboardPage = () => {
       'Pausar Torneo',
       `¿Pausar ${tournament.nombre}? El torneo pasará a Pendiente.`,
       'confirm',
-      () => pauseTournamentAction(tournament)
+      () => pauseTournamentAction(tournament),
+      'Sí, pausar'
     );
   };
 
@@ -121,7 +114,8 @@ const DashboardPage = () => {
       'Finalizar Torneo',
       `¿Estás seguro de querer finalizar ${tournament.nombre}? Esto cerrará el torneo.`,
       'confirm',
-      () => finalizeTournamentAction(tournament)
+      () => finalizeTournamentAction(tournament),
+      'Sí, finalizar'
     );
   };
 
@@ -136,69 +130,6 @@ const DashboardPage = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const columns = [
-    {
-      header: 'Torneo',
-      accessor: (row: Tournament) => (
-        <Link
-          to={row.tipo === 'FRUTALES'
-            ? `/tournaments/${row.id}/frutales-leaderboard`
-            : `/tournaments/${row.id}/leaderboard`}
-          className="tournament-name-link"
-        >
-          {row.nombre}
-        </Link>
-      ),
-      sortValue: (row: Tournament) => row.nombre,
-      truncate: true,
-      width: '28%',
-    },
-    { header: 'Campo', accessor: 'courseName' as keyof Tournament, width: '20%' },
-    {
-      header: 'Fecha de Inicio',
-      accessor: (row: Tournament) => formatDateSafe(row.fechaInicio),
-      sortValue: (row: Tournament) => row.fechaInicio ?? '',
-      width: '13%'
-    },
-    {
-      header: 'Estado',
-      accessor: (row: Tournament) => statusBadge(row.estado),
-      sortValue: (row: Tournament) => row.estado,
-      width: '12%'
-    },
-    {
-      header: 'Inscriptos',
-      accessor: (row: Tournament) => {
-        const limit = row.limiteInscriptos ? `/${row.limiteInscriptos}` : '';
-        const percentage = row.limiteInscriptos
-          ? Math.round((row.currentInscriptos / row.limiteInscriptos) * 100)
-          : null;
-        return (
-          <div>
-            <span className="font-medium">{row.currentInscriptos}{limit}</span>
-            {percentage !== null && percentage >= 80 && (
-              <span className={`ml-2 text-xs font-medium ${percentage >= 100 ? 'text-red-500' : 'text-amber-500'}`}>
-                ({percentage}% lleno)
-              </span>
-            )}
-          </div>
-        );
-      },
-      sortValue: (row: Tournament) => row.currentInscriptos,
-      width: '12%'
-    },
-    {
-      header: 'Código',
-      accessor: (row: Tournament) => (
-        <span className="font-mono text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded">
-          {row.codigo}
-        </span>
-      ),
-      sortValue: (row: Tournament) => row.codigo,
-      width: '10%'
-    },
-  ];
-
   const dashboardActions: TableAction<Tournament>[] = [
     { label: 'Iniciar', onClick: handleStartTournament, variant: 'primary', show: (t) => t.estado === 'PENDING' },
     { label: 'Copiar Link', onClick: (t) => copyLink(getPlayShareText(t)), variant: 'secondary', show: (t) => t.estado === 'IN_PROGRESS' },
@@ -208,73 +139,57 @@ const DashboardPage = () => {
     { label: 'Ver Resultados', onClick: handleViewLeaderboard, variant: 'primary', show: (t) => t.estado === 'FINALIZED' },
   ];
 
-  if (loading) return <div className="loading">Cargando torneos...</div>;
+  if (loading) return <p className="py-10 text-center font-brand text-lg text-pencil-soft">Cargando torneos...</p>;
 
+  const inProgress = tournaments.filter((t) => t.estado === 'IN_PROGRESS');
+  const pending = tournaments.filter((t) => t.estado !== 'IN_PROGRESS');
   const totalPlayers = tournaments.reduce((sum, t) => sum + t.currentInscriptos, 0);
 
   return (
-    <div>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <div className="font-brand text-pencil">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Dashboard</h1>
-          <p className="text-slate-500 text-sm mt-0.5">Torneos en curso y pendientes</p>
+          <h1 className="text-balance text-3xl font-extrabold leading-tight">Torneos en curso y pendientes</h1>
+          {tournaments.length > 0 && (
+            <p className="mt-2 text-lg leading-snug text-pencil-soft">
+              {inProgress.length} en curso y {pending.length}{' '}
+              {pending.length === 1 ? 'pendiente' : 'pendientes'}, con {totalPlayers}{' '}
+              {totalPlayers === 1 ? 'jugador inscripto' : 'jugadores inscriptos'} en total.
+            </p>
+          )}
         </div>
-        <Button onClick={() => navigate('/tournaments')} size="sm">
-          <Trophy className="h-4 w-4" />
-          Ir a Torneos
-        </Button>
+        {tournaments.length > 0 && (
+          <Button onClick={() => navigate('/tournaments')} className="h-12 px-6 text-base font-bold">
+            Ir a Torneos
+          </Button>
+        )}
       </div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 mb-6">
-        <Card>
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
-              <Trophy className="h-5 w-5 text-emerald-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-slate-800">{tournaments.length}</p>
-              <p className="text-sm text-slate-500">En curso y pendientes</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-11 h-11 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-              <Users className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-slate-800">{totalPlayers}</p>
-              <p className="text-sm text-slate-500">Total de Jugadores</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {error && (
+        <div role="alert" className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-base text-red-800">
+          {error}
+        </div>
+      )}
 
-      {error && <div className="error-message">{error}</div>}
-
-      {tournaments.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 flex flex-col items-center text-center">
-            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4">
-              <Trophy className="h-8 w-8 text-slate-300" />
-            </div>
-            <h2 className="text-lg font-semibold text-slate-700 mb-1">No hay torneos en curso ni pendientes</h2>
-            <p className="text-slate-400 text-sm mb-5">Creá un nuevo torneo para comenzar</p>
-            <Button onClick={() => navigate('/tournaments')}>
-              <Trophy className="h-4 w-4" />
-              Ir a Torneos
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <Table
-          data={tournaments}
-          columns={columns}
+      {tournaments.length > 0 ? (
+        <TournamentTable
+          tournaments={[...inProgress, ...pending]}
           actions={dashboardActions}
           emptyMessage="No hay torneos en curso ni pendientes"
         />
+      ) : (
+        !error && (
+          <div className="rounded-md border border-line bg-white px-4 py-10 sm:px-8">
+            <h2 className="text-xl font-bold">No hay torneos en curso ni pendientes</h2>
+            <p className="mt-1 text-lg text-pencil-soft">Creá un torneo para verlo acá.</p>
+            <Button
+              onClick={() => navigate('/tournaments')}
+              className="mt-5 h-12 w-full px-6 text-base font-bold sm:w-auto"
+            >
+              Ir a Torneos
+            </Button>
+          </div>
+        )
       )}
 
       {/* Modal: torneo iniciado */}
@@ -329,7 +244,7 @@ const DashboardPage = () => {
         title={modalConfig.title}
         message={modalConfig.message}
         type={modalConfig.type}
-        confirmText={modalConfig.type === 'confirm' ? 'Sí, Finalizar' : 'OK'}
+        confirmText={modalConfig.confirmText ?? 'OK'}
         cancelText="Cancelar"
       />
     </div>

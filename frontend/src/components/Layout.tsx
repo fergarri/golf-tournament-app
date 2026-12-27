@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services/authService';
 import { Trophy, Users, Map, LayoutDashboard, Settings, LogOut, Menu, X, Shield, ChevronDown, Wallet } from 'lucide-react';
 import { Button } from './ui/button';
+import Brand from './Brand';
 import { cn } from '@/lib/utils';
 import ChangePasswordModal from './ChangePasswordModal';
 import Modal from './Modal';
@@ -56,16 +57,15 @@ const Layout = () => {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       {/* Navbar */}
-      <header className="bg-[#1a3c2e] text-white shadow-md sticky top-0 z-40">
+      <header className="bg-fairway font-brand text-white sticky top-0 z-40">
         <div className="w-full max-w-[max(1400px,90%)] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Logo */}
-          <Link to="/dashboard" className="flex items-center gap-2 shrink-0">
-            <Trophy className="h-6 w-6 text-emerald-400" />
-            <span className="font-bold text-lg tracking-tight hidden sm:block">Torneos de Golf</span>
+          <Link to="/dashboard" className="flex min-h-11 items-center shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tee">
+            <Brand />
           </Link>
 
           {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-1">
             {visibleItems.map((item) => {
               const Icon = item.icon;
               const active =
@@ -89,20 +89,20 @@ const Layout = () => {
           </nav>
 
           {/* User section */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-3">
             {user?.courseName && (
-              <span className="hidden lg:flex items-center gap-1.5 text-xs font-medium bg-emerald-900/60 text-emerald-100 px-2.5 py-1 rounded-full">
+              <span className="hidden lg:flex whitespace-nowrap items-center gap-1.5 text-xs font-medium bg-emerald-900/60 text-emerald-100 px-2.5 py-1 rounded-full">
                 <Map className="h-3.5 w-3.5" />
                 {user.courseName}
               </span>
             )}
-            <span className="hidden sm:block text-sm text-emerald-200 truncate max-w-[180px]">
+            <span className="hidden sm:block xl:hidden 2xl:block text-sm text-emerald-200 truncate max-w-[180px]">
               {user?.email}
             </span>
             <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
-                className="p-1.5 rounded-md text-emerald-100 hover:text-white hover:bg-emerald-800"
+                className="flex size-11 items-center justify-center rounded-md text-emerald-100 hover:text-white hover:bg-emerald-800"
                 onClick={() => setUserMenuOpen((open) => !open)}
                 aria-label="Menú de usuario"
                 aria-haspopup="menu"
@@ -144,16 +144,18 @@ const Layout = () => {
               variant="ghost"
               size="sm"
               onClick={logout}
-              className="text-emerald-100 hover:text-white hover:bg-emerald-800 gap-1.5"
+              aria-label="Cerrar sesión"
+              className="h-11 text-emerald-100 hover:text-white hover:bg-emerald-800 gap-1.5"
             >
               <LogOut className="h-4 w-4" />
               <span className="hidden sm:inline">Cerrar sesión</span>
             </Button>
             {/* Mobile menu toggle */}
             <button
-              className="md:hidden p-2 rounded-md text-emerald-200 hover:bg-emerald-800"
+              className="flex size-11 items-center justify-center xl:hidden rounded-md text-emerald-200 hover:bg-emerald-800"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Menú"
+              aria-expanded={mobileOpen}
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -162,7 +164,7 @@ const Layout = () => {
 
         {/* Mobile nav */}
         {mobileOpen && (
-          <div className="md:hidden border-t border-emerald-800 bg-[#1a3c2e] px-4 py-2">
+          <div className="xl:hidden border-t border-emerald-800 bg-fairway px-4 py-2">
             {visibleItems.map((item) => {
               const Icon = item.icon;
               const active =
@@ -173,7 +175,7 @@ const Layout = () => {
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    'flex items-center gap-2 px-3 py-2.5 rounded-md text-sm font-medium transition-colors mb-1',
+                    'flex items-center gap-3 px-3 min-h-12 rounded-md text-lg font-medium transition-colors mb-1',
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'text-emerald-100 hover:bg-emerald-800 hover:text-white'

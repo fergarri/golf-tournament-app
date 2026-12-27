@@ -71,7 +71,7 @@ const Modal = ({
             'relative w-full bg-white rounded-xl shadow-xl flex flex-col',
             sizeClasses[size],
             /* Máximo alto = viewport menos padding, el body hace scroll internamente */
-            'max-h-[calc(100vh-2rem)]'
+            'max-h-[calc(100dvh-2rem)]'
           )}
           onClick={(e) => e.stopPropagation()}
         >
@@ -81,10 +81,12 @@ const Modal = ({
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 flex-shrink-0">
                 <h2 className="text-lg font-semibold text-slate-800">{title}</h2>
                 <button
+                  type="button"
                   onClick={onClose}
-                  className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                  aria-label="Cerrar"
+                  className="-my-2 -mr-3 flex size-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
               <div className="p-6 overflow-y-auto flex-1">{children}</div>

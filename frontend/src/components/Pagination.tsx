@@ -1,5 +1,8 @@
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
-import './Pagination.css';
+import { Button } from './ui/button';
+import { Select } from './ui/select';
+
+const navButtonClass = 'size-12 border-pencil-soft text-pencil hover:bg-mist lg:size-10 [&_svg]:size-5';
 
 const DEFAULT_PAGE_SIZES = [10, 25, 50];
 
@@ -32,56 +35,69 @@ const Pagination = ({
   const showLastPage = totalElements > 0 && totalPages > 0 && page < totalPages - 1;
 
   return (
-    <div className="pagination-bar">
-      <span className="pagination-summary">
+    <div className="mt-4 grid grid-cols-2 items-center gap-x-4 gap-y-3 text-base text-pencil-soft lg:grid-cols-[1fr_auto_1fr]">
+      <span className="tabular-nums">
         {totalElements === 0 ? '0 torneos' : `${from}–${to} de ${totalElements}`}
       </span>
 
-      <div className="pagination-nav">
+      <div className="order-first col-span-2 flex items-center justify-between gap-1.5 lg:order-none lg:col-span-1 lg:justify-center">
         {showFirstPage && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
+            className={navButtonClass}
             onClick={() => onPageChange(0)}
             disabled={disabled}
             aria-label="Primera página"
           >
-            <ChevronsLeft size={18} />
-          </button>
+            <ChevronsLeft />
+          </Button>
         )}
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
+          className={navButtonClass}
           onClick={() => onPageChange(page - 1)}
           disabled={disabled || page <= 0 || totalElements === 0}
           aria-label="Página anterior"
         >
-          <ChevronLeft size={18} />
-        </button>
-        <span className="pagination-status">
+          <ChevronLeft />
+        </Button>
+        <span className="px-2 text-center tabular-nums text-pencil">
           Página {currentPage} de {totalElements === 0 ? 1 : safeTotalPages}
         </span>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
+          className={navButtonClass}
           onClick={() => onPageChange(page + 1)}
           disabled={disabled || page >= totalPages - 1 || totalElements === 0}
           aria-label="Página siguiente"
         >
-          <ChevronRight size={18} />
-        </button>
+          <ChevronRight />
+        </Button>
         {showLastPage && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
+            className={navButtonClass}
             onClick={() => onPageChange(totalPages - 1)}
             disabled={disabled}
             aria-label="Última página"
           >
-            <ChevronsRight size={18} />
-          </button>
+            <ChevronsRight />
+          </Button>
         )}
       </div>
 
-      <label className="pagination-size">
+      <label className="flex items-center gap-2 justify-self-end">
         Mostrar
-        <select
+        <Select
+          className="h-12 w-auto border-pencil-soft bg-white text-base text-pencil lg:h-10"
           value={pageSize}
           disabled={disabled}
           onChange={(event) => onPageSizeChange(Number(event.target.value))}
@@ -92,7 +108,7 @@ const Pagination = ({
               {size}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </div>
   );
