@@ -7,10 +7,12 @@ import Modal from '../components/Modal';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import { formatDateSafe } from '../utils/dateUtils';
 import { useAuth } from '../hooks/useAuth';
+import { useDialog } from '../hooks/useDialog';
 
 const ROLES_WITH_CLUB = ['USER', 'ADMIN_CLUB'];
 
 const UsersPage = () => {
+  const { askConfirm, dialog } = useDialog();
   const { isSuperAdmin, user: currentUser } = useAuth();
   const [users, setUsers] = useState<UserDetail[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
@@ -151,7 +153,7 @@ const UsersPage = () => {
   };
 
   const handleDelete = async (user: UserDetail) => {
-    if (!confirm(`¿Estás seguro de querer eliminar ${user.email}?`)) return;
+    if (!(await askConfirm('Eliminar usuario', `¿Estás seguro de querer eliminar ${user.email}?`, 'Eliminar'))) return;
     try {
       await userService.delete(user.id);
       loadUsers();
@@ -411,6 +413,7 @@ const UsersPage = () => {
         message="La contraseña se cambió correctamente."
         type="success"
       />
+      {dialog}
     </div>
   );
 };

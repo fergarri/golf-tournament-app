@@ -12,8 +12,10 @@ import { formatCurrency } from '../utils/currencyUtils';
 import SearchField from '../components/SearchField';
 import CheckboxField from '../components/CheckboxField';
 import { Button } from '../components/ui/button';
+import { useDialog } from '../hooks/useDialog';
 
 const TournamentAdminDetailPage = () => {
+  const { askConfirm, dialog } = useDialog();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -118,7 +120,7 @@ const TournamentAdminDetailPage = () => {
   };
 
   const handleRemoveInscription = async (inscriptionId: number, playerName: string) => {
-    if (!confirm(`¿Dar de baja a ${playerName} de este torneo administrativo?`)) return;
+    if (!(await askConfirm('Dar de baja', `¿Dar de baja a ${playerName} de este torneo administrativo?`, 'Dar de baja'))) return;
     try {
       await tournamentAdminService.removeInscription(inscriptionId);
       await loadData();
@@ -519,6 +521,7 @@ const TournamentAdminDetailPage = () => {
           onSaved={() => setShowScoringConfigModal(false)}
         />
       </Modal>
+      {dialog}
     </div>
   );
 };

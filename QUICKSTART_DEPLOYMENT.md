@@ -39,17 +39,21 @@ ssh -i golf-tournament-key.pem ec2-user@YOUR_EC2_IP
 
 #### 5. Setup Inicial (solo una vez)
 ```bash
-# Copiar el script a EC2 (desde tu máquina local)
-scp -i golf-tournament-key.pem setup-ec2.sh ec2-user@YOUR_EC2_IP:~/
+# Docker, Git y Nginx (Amazon Linux 2023)
+sudo dnf install -y docker git nginx
+sudo systemctl enable --now docker nginx
+sudo usermod -aG docker ec2-user
 
-# En EC2, ejecutar:
-chmod +x setup-ec2.sh
-./setup-ec2.sh
+# Docker Compose (deploy.sh usa el comando `docker-compose`)
+sudo curl -L https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
 
-# Cerrar y volver a conectar
-exit
-ssh -i golf-tournament-key.pem ec2-user@YOUR_EC2_IP
+# Carpeta de la aplicación
+sudo mkdir -p /opt/golf-tournament
+sudo chown ec2-user:ec2-user /opt/golf-tournament
 ```
+
+Después cerrá la sesión (`exit`) y volvé a conectarte para que tome el grupo `docker`.
 
 #### 6. Copiar el Proyecto a EC2
 ```bash
@@ -98,7 +102,7 @@ Abre en tu navegador:
 - [ ] Anotar IP pública de EC2
 - [ ] Configurar Security Groups (RDS ← EC2)
 - [ ] SSH a EC2
-- [ ] Ejecutar setup-ec2.sh
+- [ ] Instalar Docker, Docker Compose, Git y Nginx
 - [ ] Reconectar a EC2
 - [ ] Copiar código a /opt/golf-tournament
 - [ ] Crear .env.production con tus valores

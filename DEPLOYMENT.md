@@ -182,35 +182,28 @@ ssh -i C:\Users\TuUsuario\Downloads\golf-tournament-key.pem ec2-user@YOUR_EC2_PU
 
 Reemplaza `YOUR_EC2_PUBLIC_IP` con la IP pública de tu instancia.
 
-### 3.2 Ejecutar Script de Setup
+### 3.2 Instalar las Herramientas
 
-Una vez conectado a EC2:
+Una vez conectado a EC2 (en Ubuntu, reemplazá `dnf` por `apt` y el paquete `docker` por `docker.io`):
 
 ```bash
-# Descargar el script de setup
-curl -o setup-ec2.sh https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/setup-ec2.sh
+# Docker, Git y Nginx (Amazon Linux 2023)
+sudo dnf install -y docker git nginx
+sudo systemctl enable --now docker nginx
+sudo usermod -aG docker ec2-user
 
-# O si tienes el código en tu máquina, usa SCP para copiarlo:
-# En tu máquina local:
-# scp -i ~/Downloads/golf-tournament-key.pem setup-ec2.sh ec2-user@YOUR_EC2_PUBLIC_IP:~/
+# Docker Compose (deploy.sh usa el comando `docker-compose`)
+sudo curl -L https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -o /usr/local/bin/docker-compose
+sudo chmod +x /usr/local/bin/docker-compose
 
-# Dar permisos de ejecución
-chmod +x setup-ec2.sh
-
-# Ejecutar el script
-./setup-ec2.sh
+# Carpeta de la aplicación
+sudo mkdir -p /opt/golf-tournament
+sudo chown ec2-user:ec2-user /opt/golf-tournament
 ```
-
-El script instalará:
-- ✅ Docker
-- ✅ Docker Compose
-- ✅ Git
-- ✅ Nginx
-- ✅ Herramientas útiles
 
 ### 3.3 Reiniciar Sesión
 
-**IMPORTANTE:** Después de ejecutar el script, debes cerrar sesión y volver a conectarte:
+**IMPORTANTE:** Después de instalar, tenés que cerrar sesión y volver a conectarte:
 
 ```bash
 exit

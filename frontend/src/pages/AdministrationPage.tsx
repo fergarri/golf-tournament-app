@@ -11,8 +11,10 @@ import { Badge } from '../components/ui/badge';
 import { formatDateSafe } from '../utils/dateUtils';
 import { formatCurrency, parseCurrency } from '../utils/currencyUtils';
 import SearchField from '../components/SearchField';
+import { useDialog } from '../hooks/useDialog';
 
 const AdministrationPage = () => {
+  const { askConfirm, showMessage, dialog } = useDialog();
   const navigate = useNavigate();
   const { isSuperAdmin, canDelete } = useAuth();
   const [admins, setAdmins] = useState<TournamentAdmin[]>([]);
@@ -146,7 +148,7 @@ const AdministrationPage = () => {
   };
 
   const handleDelete = async (admin: TournamentAdmin) => {
-    if (!confirm(`¿Estás seguro de querer eliminar "${admin.nombre}"?`)) return;
+    if (!(await askConfirm('Eliminar torneo', `¿Estás seguro de querer eliminar "${admin.nombre}"?`, 'Eliminar'))) return;
     try {
       await tournamentAdminService.delete(admin.id);
       loadData();
@@ -156,7 +158,7 @@ const AdministrationPage = () => {
   };
 
   const handleFinalize = async (admin: TournamentAdmin) => {
-    if (!confirm(`¿Estás seguro de querer finalizar "${admin.nombre}"?`)) return;
+    if (!(await askConfirm('Finalizar torneo', `¿Estás seguro de querer finalizar "${admin.nombre}"?`, 'Finalizar'))) return;
     try {
       await tournamentAdminService.finalize(admin.id);
       loadData();
@@ -226,7 +228,7 @@ const AdministrationPage = () => {
         tournamentAdminService.inscribePlayer(selectedAdmin.id, playerId)
       );
       await Promise.all(promises);
-      alert(`${selectedPlayers.size} jugador(es) inscripto(s) exitosamente`);
+      await showMessage('Inscripción realizada', `${selectedPlayers.size} jugador(es) inscripto(s) exitosamente`);
       setShowInscriptionModal(false);
       setSelectedAdmin(null);
       loadData();
@@ -251,8 +253,8 @@ const AdministrationPage = () => {
     try {
       setImportingInscriptions(true);
       const result = await tournamentAdminService.importInscriptions(importTargetAdmin.id);
-      alert(
-        `Importación completada.\n` +
+      await showMessage(
+        'Importación completada',
         `Torneos pendientes relacionados: ${result.relatedPendingTournaments}\n` +
         `Inscriptos importados: ${result.importedCount}\n` +
         `Saltados (ya inscriptos): ${result.skippedAlreadyInscribed}\n` +
@@ -606,6 +608,7 @@ const AdministrationPage = () => {
           </p>
         )}
       </Modal>
+      {dialog}
     </div>
   );
 };

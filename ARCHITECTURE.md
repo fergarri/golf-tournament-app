@@ -123,7 +123,6 @@ golf-tournament-app/
 ├── 📝 .env.production.example          # Template de variables
 │
 ├── 🔧 nginx-reverse-proxy.conf         # Configuración de Nginx
-├── 📜 setup-ec2.sh                     # Script de setup inicial
 ├── 🚀 deploy.sh                        # Script de deployment
 │
 ├── backend/

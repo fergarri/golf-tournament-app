@@ -8,8 +8,10 @@ import Table, { TableAction } from '../components/Table';
 import Modal from '../components/Modal';
 import ManageHolesModal from '../components/ManageHolesModal';
 import ManageTeesModal from '../components/ManageTeesModal';
+import { useDialog } from '../hooks/useDialog';
 
 const CoursesPage = () => {
+  const { askConfirm, dialog } = useDialog();
   const { isSuperAdmin } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
@@ -155,7 +157,7 @@ const CoursesPage = () => {
   };
 
   const handleDelete = async (course: Course) => {
-    if (!confirm(`¿Estás seguro de querer eliminar ${course.nombre}?`)) return;
+    if (!(await askConfirm('Eliminar campo', `¿Estás seguro de querer eliminar ${course.nombre}?`, 'Eliminar'))) return;
     try {
       await courseService.delete(course.id);
       loadCourses();
@@ -375,6 +377,7 @@ const CoursesPage = () => {
           }}
         />
       )}
+      {dialog}
     </div>
   );
 };

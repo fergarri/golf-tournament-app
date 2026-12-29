@@ -4,6 +4,7 @@ import { courseService } from '../services/courseService';
 import { useAuth } from '../hooks/useAuth';
 import Modal from './Modal';
 import Table, { TableAction } from './Table';
+import { useDialog } from '../hooks/useDialog';
 
 interface ManageTeesModalProps {
   isOpen: boolean;
@@ -13,6 +14,7 @@ interface ManageTeesModalProps {
 }
 
 const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalProps) => {
+  const { showMessage, dialog } = useDialog();
   const { canDelete } = useAuth();
   const [tees, setTees] = useState<CourseTee[]>([]);
   const [loading, setLoading] = useState(false);
@@ -72,7 +74,7 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
       setShowForm(false);
       loadTees();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error guardando tee');
+      await showMessage('Error', err.response?.data?.message || 'Error guardando tee', 'error');
     }
   };
 
@@ -120,130 +122,133 @@ const ManageTeesModal = ({ isOpen, onClose, course, onSave }: ManageTeesModalPro
   ];
 
   return (
-    <Modal 
-      isOpen={isOpen} 
-      onClose={handleClose} 
-      title={`Gestionar Tees - ${course?.nombre}`} 
-      size="large"
-      footer={
-        showForm && (
-          <div className="form-actions">
-            <button type="button" onClick={() => setShowForm(false)} className="btn btn-cancel">
-              Cancelar
-            </button>
-            <button type="submit" form="tee-form" className="btn btn-primary">
-              {editingTee ? 'Actualizar Tee' : 'Agregar Tee'}
+    <>
+      <Modal 
+        isOpen={isOpen} 
+        onClose={handleClose} 
+        title={`Gestionar Tees - ${course?.nombre}`} 
+        size="large"
+        footer={
+          showForm && (
+            <div className="form-actions">
+              <button type="button" onClick={() => setShowForm(false)} className="btn btn-cancel">
+                Cancelar
+              </button>
+              <button type="submit" form="tee-form" className="btn btn-primary">
+                {editingTee ? 'Actualizar Tee' : 'Agregar Tee'}
+              </button>
+            </div>
+          )
+        }
+      >
+        <div>
+          <div className="mb-5">
+            <button onClick={handleCreate} className="btn btn-primary">
+              Agregar Tee
             </button>
           </div>
-        )
-      }
-    >
-      <div>
-        <div className="mb-5">
-          <button onClick={handleCreate} className="btn btn-primary">
-            Agregar Tee
-          </button>
+
+          {loading ? (
+            <div className="loading">Cargando tees...</div>
+          ) : (
+            <Table data={tees} columns={columns} actions={teeActions} emptyMessage="No hay tees configurados. Agrega tu primer tee." />
+          )}
+
+          {showForm && (
+            <div className="mt-6 border-t border-line pt-5">
+              <h3 className="mb-4 text-lg font-bold">{editingTee ? 'Editar Tee' : 'Agregar Tee'}</h3>
+              <form id="tee-form" onSubmit={handleSubmit}>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Nombre del Tee *</label>
+                    <input
+                      type="text"
+                      value={formData.nombre}
+                      onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                      placeholder="Ej: Blanco, Rojo, Azul, Campeonato"
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Grupo/Color (opcional)</label>
+                    <input
+                      type="text"
+                      value={formData.grupo}
+                      onChange={(e) => setFormData({ ...formData, grupo: e.target.value })}
+                      placeholder="Ej: Blanco, Rojo"
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label>Género *</label>
+                  <div className="flex gap-6">
+                    <label className="mb-0! flex! min-h-11 cursor-pointer items-center gap-3">
+                      <input
+                        type="radio"
+                        name="tee-genero"
+                        value="M"
+                        checked={formData.genero === 'M'}
+                        onChange={() => setFormData({ ...formData, genero: 'M' })}
+                      />
+                      Caballeros
+                    </label>
+                    <label className="mb-0! flex! min-h-11 cursor-pointer items-center gap-3">
+                      <input
+                        type="radio"
+                        name="tee-genero"
+                        value="F"
+                        checked={formData.genero === 'F'}
+                        onChange={() => setFormData({ ...formData, genero: 'F' })}
+                      />
+                      Damas
+                    </label>
+                  </div>
+                </div>
+              </form>
+            </div>
+          )}
         </div>
 
-        {loading ? (
-          <div className="loading">Cargando tees...</div>
-        ) : (
-          <Table data={tees} columns={columns} actions={teeActions} emptyMessage="No hay tees configurados. Agrega tu primer tee." />
-        )}
+        <Modal
+          isOpen={!!teeToDelete}
+          onClose={() => !deleting && setTeeToDelete(null)}
+          title="Eliminar tee"
+          size="small"
+          footer={
+            <div className="flex gap-3 justify-end">
+              <button type="button" className="btn btn-cancel" onClick={() => setTeeToDelete(null)} disabled={deleting}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-danger" onClick={handleConfirmDelete} disabled={deleting}>
+                {deleting ? 'Eliminando…' : 'Eliminar'}
+              </button>
+            </div>
+          }
+        >
+          <p>
+            ¿Eliminar el tee '{teeToDelete?.nombre} - {teeToDelete?.genero === 'F' ? 'Damas' : 'Caballeros'}'?
+            Se borrarán también sus equivalencias de HCP Course.
+          </p>
+        </Modal>
 
-        {showForm && (
-          <div className="mt-6 border-t border-line pt-5">
-            <h3 className="mb-4 text-lg font-bold">{editingTee ? 'Editar Tee' : 'Agregar Tee'}</h3>
-            <form id="tee-form" onSubmit={handleSubmit}>
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Nombre del Tee *</label>
-                  <input
-                    type="text"
-                    value={formData.nombre}
-                    onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                    placeholder="Ej: Blanco, Rojo, Azul, Campeonato"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Grupo/Color (opcional)</label>
-                  <input
-                    type="text"
-                    value={formData.grupo}
-                    onChange={(e) => setFormData({ ...formData, grupo: e.target.value })}
-                    placeholder="Ej: Blanco, Rojo"
-                  />
-                </div>
-              </div>
-              <div className="form-group">
-                <label>Género *</label>
-                <div className="flex gap-6">
-                  <label className="mb-0! flex! min-h-11 cursor-pointer items-center gap-3">
-                    <input
-                      type="radio"
-                      name="tee-genero"
-                      value="M"
-                      checked={formData.genero === 'M'}
-                      onChange={() => setFormData({ ...formData, genero: 'M' })}
-                    />
-                    Caballeros
-                  </label>
-                  <label className="mb-0! flex! min-h-11 cursor-pointer items-center gap-3">
-                    <input
-                      type="radio"
-                      name="tee-genero"
-                      value="F"
-                      checked={formData.genero === 'F'}
-                      onChange={() => setFormData({ ...formData, genero: 'F' })}
-                    />
-                    Damas
-                  </label>
-                </div>
-              </div>
-            </form>
-          </div>
-        )}
-      </div>
-
-      <Modal
-        isOpen={!!teeToDelete}
-        onClose={() => !deleting && setTeeToDelete(null)}
-        title="Eliminar tee"
-        size="small"
-        footer={
-          <div className="flex gap-3 justify-end">
-            <button type="button" className="btn btn-cancel" onClick={() => setTeeToDelete(null)} disabled={deleting}>
-              Cancelar
-            </button>
-            <button type="button" className="btn btn-danger" onClick={handleConfirmDelete} disabled={deleting}>
-              {deleting ? 'Eliminando…' : 'Eliminar'}
-            </button>
-          </div>
-        }
-      >
-        <p>
-          ¿Eliminar el tee '{teeToDelete?.nombre} - {teeToDelete?.genero === 'F' ? 'Damas' : 'Caballeros'}'?
-          Se borrarán también sus equivalencias de HCP Course.
-        </p>
+        <Modal
+          isOpen={!!actionError}
+          onClose={() => setActionError('')}
+          title="No se pudo eliminar"
+          size="small"
+          footer={
+            <div className="flex gap-3 justify-end">
+              <button type="button" className="btn btn-primary" onClick={() => setActionError('')}>
+                Aceptar
+              </button>
+            </div>
+          }
+        >
+          <p>{actionError}</p>
+        </Modal>
       </Modal>
-
-      <Modal
-        isOpen={!!actionError}
-        onClose={() => setActionError('')}
-        title="No se pudo eliminar"
-        size="small"
-        footer={
-          <div className="flex gap-3 justify-end">
-            <button type="button" className="btn btn-primary" onClick={() => setActionError('')}>
-              Aceptar
-            </button>
-          </div>
-        }
-      >
-        <p>{actionError}</p>
-      </Modal>
-    </Modal>
+      {dialog}
+    </>
   );
 };
 

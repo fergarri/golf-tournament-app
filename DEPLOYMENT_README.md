@@ -27,14 +27,7 @@ Template de variables de entorno que incluye:
 - CORS origins
 - API URLs
 
-### 4. **setup-ec2.sh** 🛠️
-Script automatizado que instala en EC2:
-- Docker y Docker Compose
-- Git
-- Nginx
-- Herramientas útiles (htop, wget, curl)
-
-### 5. **deploy.sh** 🚀
+### 4. **deploy.sh** 🚀
 Script de deployment que:
 - Verifica dependencias
 - Detiene contenedores antiguos
@@ -42,14 +35,14 @@ Script de deployment que:
 - Inicia servicios
 - Muestra estado y logs
 
-### 6. **nginx-reverse-proxy.conf** 🔀
+### 5. **nginx-reverse-proxy.conf** 🔀
 Configuración de Nginx para:
 - Reverse proxy (puerto 80)
 - SSL preparado (comentado, listo para activar)
 - Headers de seguridad
 - Health checks
 
-### 7. **SecurityConfig.java actualizado** 🔒
+### 6. **SecurityConfig.java actualizado** 🔒
 CORS configurado dinámicamente desde variables de entorno para soportar:
 - Desarrollo (localhost)
 - Producción (tu dominio/IP de EC2)
@@ -75,9 +68,7 @@ git push origin main
 
 **En EC2** (después de seguir DEPLOYMENT.md):
 ```bash
-# Setup inicial (solo una vez)
-./setup-ec2.sh
-exit  # Cerrar sesión y volver a entrar
+# Setup inicial (solo una vez): ver "Instalar las Herramientas" en DEPLOYMENT.md
 
 # Configurar variables
 cp .env.production.example .env.production
@@ -108,7 +99,7 @@ Estos archivos YA están en `.gitignore`.
 - [ ] Crear EC2 t2.micro (siguiendo la guía)
 - [ ] Configurar Security Groups
 - [ ] Conectarse a EC2 por SSH
-- [ ] Ejecutar `setup-ec2.sh`
+- [ ] Instalar Docker, Docker Compose, Git y Nginx
 - [ ] Clonar/copiar el código a EC2
 - [ ] Configurar `.env.production`
 - [ ] Ejecutar `deploy.sh`

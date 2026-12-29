@@ -10,7 +10,7 @@ A comprehensive web application for creating, managing, and organizing golf tour
 - PostgreSQL
 - Flyway (database migrations)
 - Spring Security + JWT
-- Jsoup (for handicap API scraping)
+- Apache POI (Excel) y PDFBox (tarjetas imprimibles)
 
 ### Frontend
 - React 18
@@ -18,6 +18,7 @@ A comprehensive web application for creating, managing, and organizing golf tour
 - Vite
 - React Router
 - Axios
+- Tailwind CSS 4 + Radix UI
 
 ### Infrastructure
 - Docker & Docker Compose
@@ -25,16 +26,17 @@ A comprehensive web application for creating, managing, and organizing golf tour
 
 ## Features
 
-- User authentication (Admin)
-- Course management (CRUD with tees and holes)
-- Player management (CRUD)
-- Tournament creation and management
-- Tournament categories by handicap
-- Public tournament inscription
-- Handicap integration (AAG via vistagolf.com.ar)
-- Scorecard management with cross-validation
-- Leaderboard by category
-- Mobile-responsive design
+- Multi-club con roles: superadmin (`ADMIN`), admin de club (`ADMIN_CLUB`) y usuario (`USER`)
+- Canchas, tees, hoyos y tablas de hándicap (importación desde Excel)
+- Jugadores, con actualización de hándicaps desde archivo o Google Sheets (automática los jueves)
+- Torneos con categorías, premios, inscripción pública e inicio y cierre automáticos
+- Grillas de salidas
+- Tarjetas digitales con control cruzado entre jugador y marcador, e impresión en PDF
+- Leaderboards de torneos Clásicos y Frutales
+- Torneos administrativos (temporadas) con etapas, playoff, llaves y Match Play
+- Cuentas de cuotas sociales, con consulta pública del estado de cuenta
+- Exportación a Excel
+- Diseño adaptable a celulares
 
 ## Getting Started
 
@@ -67,7 +69,6 @@ Para deployar en producción (AWS), consulta:
 Archivos de deployment incluidos:
 - `docker-compose.production.yml` - Docker Compose para producción
 - `.env.production.example` - Template de variables de entorno
-- `setup-ec2.sh` - Script de configuración de EC2
 - `deploy.sh` - Script de deployment
 - `nginx-reverse-proxy.conf` - Configuración de Nginx
 
@@ -100,40 +101,22 @@ Flyway migrations are automatically applied on application startup. Migration sc
 
 ## API Documentation
 
-The API is available at `http://localhost:8080/api`
+The API is available at `http://localhost:8080/api`. Resumen por área; el detalle está en los controllers (`backend/src/main/java/com/golf/tournament/controller/`).
 
-### Authentication
-- POST `/api/auth/login` - Admin login
-
-### Players
-- GET `/api/players` - Get all players (Admin)
-- POST `/api/players` - Create player (Admin)
-- PUT `/api/players/{id}` - Update player (Admin)
-- DELETE `/api/players/{id}` - Delete player (Admin)
-
-### Courses
-- GET `/api/courses` - Get all courses
-- POST `/api/courses` - Create course (Admin)
-- POST `/api/courses/{id}/tees` - Add tee to course (Admin)
-- POST `/api/courses/{id}/holes` - Add/update hole (Admin)
-
-### Tournaments
-- GET `/api/tournaments` - Get all tournaments
-- POST `/api/tournaments` - Create tournament (Admin)
-- GET `/api/tournaments/code/{codigo}` - Get tournament by code
-
-### Inscriptions
-- POST `/api/inscriptions/tournaments/{codigo}` - Public inscription
-- POST `/api/inscriptions/admin/tournaments/{tournamentId}/players/{playerId}` - Manual inscription (Admin)
-
-### Scorecards
-- GET `/api/scorecards/tournaments/{tournamentId}/players/{playerId}` - Get or create scorecard
-- PATCH `/api/scorecards/{id}/scores` - Update score
-- POST `/api/scorecards/{id}/deliver` - Deliver scorecard
-
-### Leaderboard
-- GET `/api/leaderboard/tournaments/{tournamentId}` - Get leaderboard
-- GET `/api/leaderboard/tournaments/{tournamentId}/categories/{categoryId}` - Get leaderboard by category
+| Ruta base | Contenido |
+|---|---|
+| `/auth` | Login (`POST /auth/login`), perfil y cambio de contraseña |
+| `/users` | Usuarios |
+| `/courses`, `/locations` | Canchas, tees, hoyos, países y provincias |
+| `/players` | Jugadores y actualización de hándicaps |
+| `/tournaments` | Torneos, premios (`/{id}/prizes`) y grilla de salidas (`/{id}/tee-sheet`) |
+| `/inscriptions` | Inscripción pública (`POST /inscriptions/tournaments/{codigo}`) y manual |
+| `/scorecards` | Tarjetas: crear u obtener (`POST /scorecards/tournaments/{tournamentId}/players/{playerId}`), cargar golpes, entregar, imprimir |
+| `/leaderboard` | Resultados de torneos, incluidos los públicos por código |
+| `/tournament-admin` | Torneos administrativos, etapas, playoff, llaves y rondas |
+| `/accounts` | Cuotas sociales |
+| `/exports/excel` | Exportaciones |
+| `/public/**` | Consultas públicas y tarjetas de Match Play |
 
 ## Environment Variables
 
@@ -146,6 +129,7 @@ The API is available at `http://localhost:8080/api`
 - `JWT_SECRET` - JWT secret key (obligatorio, mínimo 32 bytes)
 - `JWT_EXPIRATION` - JWT expiration time in milliseconds
 - `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` - Superadmin inicial (opcional; solo si no existe ningún ADMIN)
+- `ALLOWED_ORIGINS` - Orígenes permitidos por CORS, separados por coma (por defecto, localhost)
 
 ### Frontend (.env)
 - `VITE_API_URL` - Backend API URL
@@ -187,7 +171,7 @@ golf-tournament-app/
 ## Contributing
 
 1. Follow the existing code structure
-2. Use English for all code, comments, and documentation
+2. Código y nombres en inglés; los comentarios y la documentación pueden ser en español; los textos de la interfaz van en español
 3. Test your changes before submitting
 4. Keep components decoupled and reusable
 

@@ -59,24 +59,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [navigate]);
 
   const login = async (username: string, password: string) => {
-    try {
-      const response = await authService.login(username, password);
-      const userData: User = {
-        email: response.email,
-        role: response.role,
-        permissions: response.permissions,
-        courseId: response.courseId,
-        courseName: response.courseName,
-      };
-      
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('user', JSON.stringify(userData));
-      
-      setUser(userData);
-      navigate('/dashboard');
-    } catch (error) {
-      throw error;
-    }
+    const response = await authService.login(username, password);
+    const userData: User = {
+      email: response.email,
+      role: response.role,
+      permissions: response.permissions,
+      courseId: response.courseId,
+      courseName: response.courseName,
+    };
+    
+    localStorage.setItem('token', response.token);
+    localStorage.setItem('user', JSON.stringify(userData));
+    
+    setUser(userData);
+    navigate('/dashboard');
   };
 
   const logout = () => {

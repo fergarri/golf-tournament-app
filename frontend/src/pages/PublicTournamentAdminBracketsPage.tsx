@@ -59,7 +59,6 @@ const PublicTournamentAdminBracketsPage = () => {
     void loadRoundSessions();
     const interval = window.setInterval(() => void loadRoundSessions(), 10000);
     return () => window.clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tournamentAdminId, data, activeTab]);
 
   useEffect(() => {

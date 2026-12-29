@@ -13,6 +13,7 @@ import PrintClubScorecardsModal from '../components/PrintClubScorecardsModal';
 import SearchField from '../components/SearchField';
 import ActionMenu from '../components/ActionMenu';
 import Tabs from '../components/Tabs';
+import { useDialog } from '../hooks/useDialog';
 
 const formatHcpIndex = (value: number | null | undefined): string => {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
@@ -20,6 +21,7 @@ const formatHcpIndex = (value: number | null | undefined): string => {
 };
 
 const PlayersPage = () => {
+  const { askConfirm, dialog } = useDialog();
   const { user, canDelete } = useAuth();
   const hasOwnClub = !!user?.courseId;
   const [players, setPlayers] = useState<Player[]>([]);
@@ -126,7 +128,7 @@ const PlayersPage = () => {
   };
 
   const handleDelete = async (player: Player) => {
-    if (!confirm(`¿Estás seguro de querer eliminar ${player.nombre} ${player.apellido}?`)) return;
+    if (!(await askConfirm('Eliminar jugador', `¿Estás seguro de querer eliminar ${player.nombre} ${player.apellido}?`, 'Eliminar'))) return;
     try {
       await playerService.delete(player.id);
       loadPlayers();
@@ -575,6 +577,7 @@ const PlayersPage = () => {
         players={players}
         courses={courses}
       />
+      {dialog}
     </div>
   );
 };

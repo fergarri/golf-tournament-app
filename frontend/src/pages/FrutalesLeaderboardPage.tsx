@@ -20,8 +20,10 @@ import { cn } from '@/lib/utils';
 import CheckboxField from '../components/CheckboxField';
 import EditScorecardModal from '../components/EditScorecardModal';
 import ModalActions from '../components/ModalActions';
+import { useDialog } from '../hooks/useDialog';
 
 const FrutalesLeaderboardPage = () => {
+  const { askConfirm, dialog } = useDialog();
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -175,7 +177,7 @@ const FrutalesLeaderboardPage = () => {
     const message = row.scorecardId
       ? `¿Dar de baja a ${row.playerName} de este torneo? Se eliminará también su tarjeta.`
       : `¿Dar de baja a ${row.playerName} de este torneo?`;
-    if (!confirm(message)) return;
+    if (!(await askConfirm('Dar de baja', message, 'Dar de baja'))) return;
     const entry = inscriptions.find(i => i.player.id === row.playerId);
     if (!entry) {
       setError('No se encontró la inscripción del jugador');
@@ -193,8 +195,10 @@ const FrutalesLeaderboardPage = () => {
 
   const handleFinalizeTournament = async () => {
     if (!id || !tournament) return;
-    const confirmed = window.confirm(
-      'Al finalizar el torneo, las tarjetas IN_PROGRESS pasarán a CANCELLED. ¿Desea continuar?'
+    const confirmed = await askConfirm(
+      'Finalizar torneo',
+      'Al finalizar el torneo, las tarjetas IN_PROGRESS pasarán a CANCELLED. ¿Desea continuar?',
+      'Finalizar'
     );
     if (!confirmed) return;
 
@@ -670,6 +674,7 @@ const FrutalesLeaderboardPage = () => {
       )}
 
       <PublicScorecardModal request={scorecardRequest} onClose={() => setScorecardRequest(null)} />
+      {dialog}
     </div>
   );
 };

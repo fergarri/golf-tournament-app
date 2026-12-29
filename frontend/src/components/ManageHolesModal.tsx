@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Course, Hole, CourseTee } from '../types';
 import { courseService } from '../services/courseService';
 import Modal from './Modal';
+import { useDialog } from '../hooks/useDialog';
 
 interface ManageHolesModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ interface ManageHolesModalProps {
 }
 
 const ManageHolesModal = ({ isOpen, onClose, course, onSave }: ManageHolesModalProps) => {
+  const { showMessage, dialog } = useDialog();
   const [holes, setHoles] = useState<Hole[]>([]);
   const [tees, setTees] = useState<CourseTee[]>([]);
   const [loading, setLoading] = useState(false);
@@ -81,10 +83,10 @@ const ManageHolesModal = ({ isOpen, onClose, course, onSave }: ManageHolesModalP
       for (const hole of holes) {
         await courseService.saveHole(course.id, hole);
       }
-      alert('Configuración de hoyos guardada correctamente');
+      await showMessage('Hoyos guardados', 'Configuración de hoyos guardada correctamente');
       onSave();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error guardando hoyos');
+      await showMessage('Error', err.response?.data?.message || 'Error guardando hoyos', 'error');
     } finally {
       setSaving(false);
     }
@@ -101,111 +103,114 @@ const ManageHolesModal = ({ isOpen, onClose, course, onSave }: ManageHolesModalP
   }
 
   return (
-    <Modal 
-      isOpen={isOpen} 
-      onClose={onClose} 
-      title={`Gestionar Hoyos - ${course?.nombre}`} 
-      size="large"
-      footer={
-        <div className="form-actions">
-          <button type="button" onClick={onClose} className="btn btn-cancel" disabled={saving}>
-            Cancelar
-          </button>
-          <button type="button" onClick={handleSave} className="btn btn-primary" disabled={saving}>
-            {saving ? 'Guardando...' : 'Guardar'}
-          </button>
-        </div>
-      }
-    >
-      <div className="holes-manager">
-        <div className="holes-summary">
-          <p>
-            <strong>Total Hoyos:</strong> {course?.cantidadHoyos}
-          </p>
-          <p>
-            <strong>Total Par:</strong> {totalPar}
-          </p>
-          <p>
-            <strong>Tees Activos:</strong> {tees.length}
-          </p>
-        </div>
-
-        {tees.length === 0 && (
-          <div className="warning-message">
-            No hay tees configurados para este campo. Por favor, agrega tees primero para configurar las distancias.
+    <>
+      <Modal 
+        isOpen={isOpen} 
+        onClose={onClose} 
+        title={`Gestionar Hoyos - ${course?.nombre}`} 
+        size="large"
+        footer={
+          <div className="form-actions">
+            <button type="button" onClick={onClose} className="btn btn-cancel" disabled={saving}>
+              Cancelar
+            </button>
+            <button type="button" onClick={handleSave} className="btn btn-primary" disabled={saving}>
+              {saving ? 'Guardando...' : 'Guardar'}
+            </button>
           </div>
-        )}
+        }
+      >
+        <div className="holes-manager">
+          <div className="holes-summary">
+            <p>
+              <strong>Total Hoyos:</strong> {course?.cantidadHoyos}
+            </p>
+            <p>
+              <strong>Total Par:</strong> {totalPar}
+            </p>
+            <p>
+              <strong>Tees Activos:</strong> {tees.length}
+            </p>
+          </div>
 
-        <div className="holes-table-wrapper">
-          <table className="holes-table">
-            <thead>
-              <tr>
-                <th>Hoyo</th>
-                <th>Par</th>
-                <th>HCP</th>
-                {tees.map((tee) => (
-                  <th key={tee.id}>{tee.grupo} - {tee.nombre} (yds)</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {holes.map((hole, index) => (
-                <tr key={hole.numeroHoyo}>
-                  <td className="hole-number">{hole.numeroHoyo}</td>
-                  <td>
-                    <select
-                      value={hole.par}
-                      onChange={(e) => updateHole(index, 'par', parseInt(e.target.value))}
-                      className="compact-select"
-                    >
-                      <option value={3}>3</option>
-                      <option value={4}>4</option>
-                      <option value={5}>5</option>
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      type="number"
-                      min="1"
-                      max="18"
-                      value={hole.handicap}
-                      onChange={(e) => updateHole(index, 'handicap', parseInt(e.target.value))}
-                      className="compact-input"
-                    />
-                  </td>
+          {tees.length === 0 && (
+            <div className="warning-message">
+              No hay tees configurados para este campo. Por favor, agrega tees primero para configurar las distancias.
+            </div>
+          )}
+
+          <div className="holes-table-wrapper">
+            <table className="holes-table">
+              <thead>
+                <tr>
+                  <th>Hoyo</th>
+                  <th>Par</th>
+                  <th>HCP</th>
                   {tees.map((tee) => (
-                    <td key={tee.id}>
+                    <th key={tee.id}>{tee.grupo} - {tee.nombre} (yds)</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {holes.map((hole, index) => (
+                  <tr key={hole.numeroHoyo}>
+                    <td className="hole-number">{hole.numeroHoyo}</td>
+                    <td>
+                      <select
+                        value={hole.par}
+                        onChange={(e) => updateHole(index, 'par', parseInt(e.target.value))}
+                        className="compact-select"
+                      >
+                        <option value={3}>3</option>
+                        <option value={4}>4</option>
+                        <option value={5}>5</option>
+                      </select>
+                    </td>
+                    <td>
                       <input
                         type="number"
-                        min="0"
-                        placeholder="yds"
-                        value={hole.distancesByTee?.[tee.id] || ''}
-                        onChange={(e) =>
-                          updateDistance(index, tee.id, e.target.value ? parseInt(e.target.value) : 0)
-                        }
+                        min="1"
+                        max="18"
+                        value={hole.handicap}
+                        onChange={(e) => updateHole(index, 'handicap', parseInt(e.target.value))}
                         className="compact-input"
                       />
                     </td>
-                  ))}
+                    {tees.map((tee) => (
+                      <td key={tee.id}>
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="yds"
+                          value={hole.distancesByTee?.[tee.id] || ''}
+                          onChange={(e) =>
+                            updateDistance(index, tee.id, e.target.value ? parseInt(e.target.value) : 0)
+                          }
+                          className="compact-input"
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                <tr className="totals-row">
+                  <td><strong>Total</strong></td>
+                  <td><strong>{totalPar}</strong></td>
+                  <td></td>
+                  {tees.map((tee) => {
+                    const total = holes.reduce(
+                      (sum, hole) => sum + (hole.distancesByTee?.[tee.id] || 0),
+                      0
+                    );
+                    return <td key={tee.id}><strong>{total}</strong></td>;
+                  })}
                 </tr>
-              ))}
-              <tr className="totals-row">
-                <td><strong>Total</strong></td>
-                <td><strong>{totalPar}</strong></td>
-                <td></td>
-                {tees.map((tee) => {
-                  const total = holes.reduce(
-                    (sum, hole) => sum + (hole.distancesByTee?.[tee.id] || 0),
-                    0
-                  );
-                  return <td key={tee.id}><strong>{total}</strong></td>;
-                })}
-              </tr>
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    </Modal>
+      </Modal>
+      {dialog}
+    </>
   );
 };
 

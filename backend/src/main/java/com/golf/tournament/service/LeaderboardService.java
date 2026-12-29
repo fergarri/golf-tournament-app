@@ -1,6 +1,7 @@
 package com.golf.tournament.service;
 
 import com.golf.tournament.dto.leaderboard.LeaderboardEntryDTO;
+import com.golf.tournament.exception.BadRequestException;
 import com.golf.tournament.exception.ResourceNotFoundException;
 import com.golf.tournament.model.*;
 import com.golf.tournament.repository.*;
@@ -193,7 +194,7 @@ public class LeaderboardService {
     @Transactional
     public void updatePayments(Long tournamentId, List<Long> inscriptionIds, List<Boolean> pagadoValues) {
         if (inscriptionIds.size() != pagadoValues.size()) {
-            throw new IllegalArgumentException("Las listas de inscriptionIds y pagadoValues deben tener el mismo tamaño");
+            throw new BadRequestException("Las listas de inscriptionIds y pagadoValues deben tener el mismo tamaño");
         }
 
         for (int i = 0; i < inscriptionIds.size(); i++) {
@@ -204,7 +205,7 @@ public class LeaderboardService {
                     .orElseThrow(() -> new ResourceNotFoundException("TournamentInscription", "id", inscriptionId));
 
             if (!inscription.getTournament().getId().equals(tournamentId)) {
-                throw new IllegalArgumentException("La inscripción " + inscriptionId + " no pertenece al torneo " + tournamentId);
+                throw new BadRequestException("La inscripción " + inscriptionId + " no pertenece al torneo " + tournamentId);
             }
 
             inscription.setPagado(pagado);
